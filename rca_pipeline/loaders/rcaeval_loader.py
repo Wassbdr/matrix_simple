@@ -28,8 +28,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 SUPPORTED_DATASETS = [
-    "trainticket", "sockshop", "online-boutique", "circa2021", "gaia",
-    "aiops22", "platform", "metric-causality", "cloud-ranger",
+    "trainticket",
+    "sockshop",
+    "online-boutique",
+    "circa2021",
+    "gaia",
+    "aiops22",
+    "platform",
+    "metric-causality",
+    "cloud-ranger",
 ]
 
 # Map our benchmark dataset names to the dataset identifiers/layout used by
@@ -124,8 +131,9 @@ class RCAEvalLoader:
             node_names: List[str]
             edge_index: [2, E]
         """
-        assert dataset_name in SUPPORTED_DATASETS, \
+        assert dataset_name in SUPPORTED_DATASETS, (
             f"Unknown dataset '{dataset_name}'. Choose from {SUPPORTED_DATASETS}"
+        )
 
         ds_dir = self.data_dir / dataset_name
         if not (ds_dir.exists() and any(ds_dir.iterdir())):
@@ -134,7 +142,9 @@ class RCAEvalLoader:
             if not alias:
                 ds_dir_candidate = None
             else:
-                ds_dir_candidate = _first_existing_path(self.data_dir, alias.get("candidate_subdirs", []))
+                ds_dir_candidate = _first_existing_path(
+                    self.data_dir, alias.get("candidate_subdirs", [])
+                )
             if ds_dir_candidate is not None:
                 ds_dir = ds_dir_candidate
             else:
@@ -263,7 +273,7 @@ class RCAEvalLoader:
                 continue
             name = p.name
             # Strip optional `ts-` prefix.
-            rest = name[len("ts-"):] if name.startswith("ts-") else name
+            rest = name[len("ts-") :] if name.startswith("ts-") else name
             if "_" not in rest:
                 continue
             service_part, fault = rest.rsplit("_", 1)
@@ -343,7 +353,9 @@ class RCAEvalLoader:
                     df_logs[c] = np.nan
             df_logs = df_logs[wanted_cols]
             if "timestamp" in df_logs.columns:
-                df_logs["timestamp"] = pd.to_numeric(df_logs["timestamp"], errors="coerce").fillna(0)
+                df_logs["timestamp"] = pd.to_numeric(df_logs["timestamp"], errors="coerce").fillna(
+                    0
+                )
                 df_logs = df_logs.sort_values("timestamp")
             else:
                 df_logs = df_logs
@@ -409,7 +421,9 @@ class RCAEvalLoader:
                 pass
             return torch.from_numpy(x_logs_np).to(dtype=torch.float32)
 
-        def _extract_traces_features(inst_dir: Path, node_names: List[str]) -> Optional[torch.Tensor]:
+        def _extract_traces_features(
+            inst_dir: Path, node_names: List[str]
+        ) -> Optional[torch.Tensor]:
             """
             Extract x_traces [N, 6] from traces.csv via trace_feature_extractor.
             """
@@ -447,8 +461,13 @@ class RCAEvalLoader:
                 pass
 
             cols = [
-                "traceID", "spanID", "parentSpanID", "serviceName",
-                "operationName", "duration", "statusCode",
+                "traceID",
+                "spanID",
+                "parentSpanID",
+                "serviceName",
+                "operationName",
+                "duration",
+                "statusCode",
             ]
             # Only keep cols that exist
             df_cols_probe = pd.read_csv(traces_path, nrows=0)
@@ -459,7 +478,10 @@ class RCAEvalLoader:
             df_tr = pd.read_csv(traces_path, usecols=usecols)
 
             # Optionally downsample by spans
-            if self.max_trace_spans_per_instance is not None and len(df_tr) > self.max_trace_spans_per_instance:
+            if (
+                self.max_trace_spans_per_instance is not None
+                and len(df_tr) > self.max_trace_spans_per_instance
+            ):
                 df_tr = df_tr.sample(n=self.max_trace_spans_per_instance, random_state=0)
 
             # Normalize and convert types
@@ -592,7 +614,9 @@ class RCAEvalLoader:
                     if not cols:
                         continue
                     for feat_i, col_name in enumerate(cols[: self.num_features]):
-                        series = pd.to_numeric(df_tail[col_name], errors="coerce").fillna(0.0).values
+                        series = (
+                            pd.to_numeric(df_tail[col_name], errors="coerce").fillna(0.0).values
+                        )
                         x[node_i, feat_i, :] = torch.from_numpy(series.astype(np.float32))
 
                 d = Data(x=x, edge_index=edge_index)

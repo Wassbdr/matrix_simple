@@ -23,11 +23,11 @@ mkdir -p datasets/batch
 
 for i in $(seq 1 $NUM_ITERATIONS); do
   echo "--- ITERATION $i / $NUM_ITERATIONS ---"
-  
+
   for SCENARIO in "${SCENARIOS[@]}"; do
     IFS=',' read -r CHAOS_FILE ROOT_CAUSE <<< "$SCENARIO"
     echo "Running Scenario: $CHAOS_FILE (Root Cause: $ROOT_CAUSE)"
-    
+
     # We use a short baseline and anomaly duration to generate data faster
     python3 rca_pipeline/dataset_builder.py \
         --chaos-file "$CHAOS_FILE" \
@@ -39,7 +39,7 @@ for i in $(seq 1 $NUM_ITERATIONS); do
         --anomaly-duration 90 \
         --root-cause "$ROOT_CAUSE" \
         --output-dir datasets/batch/
-        
+
     echo "Sleeping 10s between experiments to let cluster stabilize..."
     sleep 10
   done

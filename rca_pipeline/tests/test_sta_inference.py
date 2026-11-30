@@ -22,10 +22,21 @@ def test_latency_only_creates_report_and_caps_sta_candidates(tmp_path, monkeypat
     path = tmp_path / "latency.json"
     monkeypatch.setattr(scaling_benchmark.logging, "disable", lambda _: None)
     monkeypatch.setattr(scaling_benchmark, "set_torch_deterministic", lambda _: None)
-    scaling_benchmark.main([
-        "--latency-only", "--latency-sizes", "14,20", "--models", "STA,FullGraphGCN",
-        "--latency-k", "4", "--latency-repeats", "1", "--output-json", str(path),
-    ])
+    scaling_benchmark.main(
+        [
+            "--latency-only",
+            "--latency-sizes",
+            "14,20",
+            "--models",
+            "STA,FullGraphGCN",
+            "--latency-k",
+            "4",
+            "--latency-repeats",
+            "1",
+            "--output-json",
+            str(path),
+        ]
+    )
     report = json.loads(path.read_text())
     assert report["accuracy"] == []
     assert [row["k"] for row in report["latency"]] == [4, 4]

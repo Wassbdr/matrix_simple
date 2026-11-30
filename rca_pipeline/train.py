@@ -44,15 +44,19 @@ def load_dataset(filepath: str) -> List[Data]:
 
 def split_by_labels(dataset: List[Data]) -> Tuple[List[Data], List[Data]]:
     healthy = [d for d in dataset if d.y is not None and d.y.item() == 0]
-    anomalous = [d for d in dataset
-                 if d.y is not None and d.y.item() == 1
-                 and hasattr(d, 'root_cause') and len(d.root_cause) > 0
-                 and d.root_cause[0] in NAME_TO_IDX]
-    logger.info("Split: %d healthy, %d anomalous (with valid root cause).", len(healthy), len(anomalous))
+    anomalous = [
+        d
+        for d in dataset
+        if d.y is not None
+        and d.y.item() == 1
+        and hasattr(d, "root_cause")
+        and len(d.root_cause) > 0
+        and d.root_cause[0] in NAME_TO_IDX
+    ]
+    logger.info(
+        "Split: %d healthy, %d anomalous (with valid root cause).", len(healthy), len(anomalous)
+    )
     return healthy, anomalous
-
-
-
 
 
 def compute_beta(epoch: int, warmup_epochs: int, beta_max: float) -> float:
@@ -112,15 +116,18 @@ def train(
     x_negative = torch.stack(negatives_x).to(device)
     edge_index = healthy[0].edge_index.to(device)
 
-    logger.info("Anchor: %s, Positive: %s, Negative: %s",
-                x_anchor.shape, x_positive.shape, x_negative.shape)
+    logger.info(
+        "Anchor: %s, Positive: %s, Negative: %s", x_anchor.shape, x_positive.shape, x_negative.shape
+    )
 
     num_features = x_anchor.size(2)
     num_nodes = x_anchor.size(1)
 
     # -- Initialize model --
     model = SpatioTemporalRCA(
-        num_features=num_features, hidden_dim=hidden_dim, num_nodes=num_nodes,
+        num_features=num_features,
+        hidden_dim=hidden_dim,
+        num_nodes=num_nodes,
     ).to(device)
 
     os.makedirs(checkpoint_dir, exist_ok=True)
@@ -132,7 +139,9 @@ def train(
         logger.info("=== PHASE 1: Contrastive + Asymmetric GIB (%d epochs) ===", contrastive_epochs)
 
         optimizer = optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-        scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=contrastive_epochs, eta_min=1e-5)
+        scheduler = optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=contrastive_epochs, eta_min=1e-5
+        )
 
         n_healthy = x_anchor.size(0)
         n_neg = x_negative.size(0)
@@ -156,13 +165,15 @@ def train(
 
             # Iterate in mini-batches
             for start in range(0, min(n_healthy, n_neg), batch_size_p1):
-                idx_h = perm_h[start:start + batch_size_p1]
-                idx_n = perm_n[start:start + batch_size_p1]
+                idx_h = perm_h[start : start + batch_size_p1]
+                idx_n = perm_n[start : start + batch_size_p1]
 
                 optimizer.zero_grad()
 
                 z_a, probs_a, _ = model(x_anchor[idx_h], edge_index, use_gib=use_gib)
-                x_pos_aug = augment_positive(x_positive[idx_h], noise_sigma=0.05, jitter_shift=1, feature_mask_ratio=0.1)
+                x_pos_aug = augment_positive(
+                    x_positive[idx_h], noise_sigma=0.05, jitter_shift=1, feature_mask_ratio=0.1
+                )
                 z_p, probs_p, _ = model(x_pos_aug, edge_index, use_gib=use_gib)
                 z_n, probs_n, _ = model(x_negative[idx_n], edge_index, use_gib=use_gib)
 
@@ -191,10 +202,17 @@ def train(
                     h_mask = pa.mean().item()
                     a_mask = pn.squeeze(-1)
                     a_mean, a_max = a_mask.mean().item(), a_mask.max(-1).values.mean().item()
-                logger.info("[Phase1] Ep %04d/%04d | Loss: %.4f | β: %.1f | "
-                            "H_mask: %.4f | A_mask mean: %.3f max: %.3f",
-                            epoch, contrastive_epochs, epoch_loss / max(n_batches, 1),
-                            beta, h_mask, a_mean, a_max)
+                logger.info(
+                    "[Phase1] Ep %04d/%04d | Loss: %.4f | β: %.1f | "
+                    "H_mask: %.4f | A_mask mean: %.3f max: %.3f",
+                    epoch,
+                    contrastive_epochs,
+                    epoch_loss / max(n_batches, 1),
+                    beta,
+                    h_mask,
+                    a_mean,
+                    a_max,
+                )
 
     # =====================================================
     # PHASE 2: Supervised fine-tuning (classifier head)
@@ -203,26 +221,29 @@ def train(
 
     # Build supervised batch
     x_sup = x_negative  # all anomalous windows
-    y_sup = torch.tensor([NAME_TO_IDX[d.root_cause[0]] for d in anomalous],
-                          dtype=torch.long, device=device)
+    y_sup = torch.tensor(
+        [NAME_TO_IDX[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device
+    )
     logger.info("Supervised batch: %s, targets: %s", x_sup.shape, y_sup.shape)
 
     # Optimizer -- GIB case: only train GIB + backbone (mask IS the predictor)
     #              no-GIB case: train root_cause_head + backbone
     if use_gib:
         param_groups = [
-            {'params': model.gib.parameters(), 'lr': supervised_lr},
-            {'params': model.temporal_block.parameters(), 'lr': supervised_lr * 0.1},
-            {'params': model.spatial_block.parameters(), 'lr': supervised_lr * 0.1},
+            {"params": model.gib.parameters(), "lr": supervised_lr},
+            {"params": model.temporal_block.parameters(), "lr": supervised_lr * 0.1},
+            {"params": model.spatial_block.parameters(), "lr": supervised_lr * 0.1},
         ]
     else:
         param_groups = [
-            {'params': model.node_scorer.parameters(), 'lr': supervised_lr},
-            {'params': model.temporal_block.parameters(), 'lr': supervised_lr * 0.1},
-            {'params': model.spatial_block.parameters(), 'lr': supervised_lr * 0.1},
+            {"params": model.node_scorer.parameters(), "lr": supervised_lr},
+            {"params": model.temporal_block.parameters(), "lr": supervised_lr * 0.1},
+            {"params": model.spatial_block.parameters(), "lr": supervised_lr * 0.1},
         ]
     optimizer_sup = optim.AdamW(param_groups, weight_decay=weight_decay)
-    scheduler_sup = optim.lr_scheduler.CosineAnnealingLR(optimizer_sup, T_max=supervised_epochs, eta_min=1e-5)
+    scheduler_sup = optim.lr_scheduler.CosineAnnealingLR(
+        optimizer_sup, T_max=supervised_epochs, eta_min=1e-5
+    )
 
     batch_size_sup = 256
     n_sup = x_sup.size(0)
@@ -235,7 +256,7 @@ def train(
         n_batches = 0
 
         for start in range(0, n_sup, batch_size_sup):
-            idx = perm[start:start + batch_size_sup]
+            idx = perm[start : start + batch_size_sup]
             x_batch = x_sup[idx]
             y_batch = y_sup[idx]
 
@@ -270,30 +291,43 @@ def train(
             with torch.no_grad():
                 _, probs_all, _ = model(x_sup[:256], edge_index, use_gib=use_gib)
                 mask_density = probs_all.mean().item()
-            logger.info("[Phase2] Ep %04d/%04d | Loss: %.4f | Acc: %.4f | Mask: %.4f",
-                        epoch, supervised_epochs, avg_loss, avg_acc, mask_density)
+            logger.info(
+                "[Phase2] Ep %04d/%04d | Loss: %.4f | Acc: %.4f | Mask: %.4f",
+                epoch,
+                supervised_epochs,
+                avg_loss,
+                avg_acc,
+                mask_density,
+            )
 
     # -- Save --
     checkpoint_path = os.path.join(checkpoint_dir, out_checkpoint)
-    torch.save({
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": optimizer_sup.state_dict(),
-        "epoch": contrastive_epochs + supervised_epochs,
-        "beta_max": beta_max,
-        "num_features": num_features,
-        "num_nodes": num_nodes,
-        "hidden_dim": hidden_dim,
-        "mode": "semi_supervised",
-        "use_gib": use_gib,
-    }, checkpoint_path)
+    torch.save(
+        {
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer_sup.state_dict(),
+            "epoch": contrastive_epochs + supervised_epochs,
+            "beta_max": beta_max,
+            "num_features": num_features,
+            "num_nodes": num_nodes,
+            "hidden_dim": hidden_dim,
+            "mode": "semi_supervised",
+            "use_gib": use_gib,
+        },
+        checkpoint_path,
+    )
     logger.info("Final checkpoint saved to %s", checkpoint_path)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Train RCA (Semi-Supervised: Contrastive + Classifier).")
+    parser = argparse.ArgumentParser(
+        description="Train RCA (Semi-Supervised: Contrastive + Classifier)."
+    )
     parser.add_argument("--dataset", type=str, default="dataset_windows.pt")
     parser.add_argument("--epochs", type=int, default=150, help="Phase 1 contrastive epochs")
-    parser.add_argument("--supervised-epochs", type=int, default=100, help="Phase 2 classifier epochs")
+    parser.add_argument(
+        "--supervised-epochs", type=int, default=100, help="Phase 2 classifier epochs"
+    )
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--hidden-dim", type=int, default=32)
     parser.add_argument("--beta-max", type=float, default=0.5)
@@ -301,7 +335,12 @@ if __name__ == "__main__":
     parser.add_argument("--temperature", type=float, default=0.07)
     parser.add_argument("--target-sparsity", type=float, default=0.2)
     parser.add_argument("--no-gib", action="store_true", help="Disable GIB for ablation study")
-    parser.add_argument("--out-checkpoint", type=str, default="stgcn_rca_final.pt", help="Output checkpoint filename")
+    parser.add_argument(
+        "--out-checkpoint",
+        type=str,
+        default="stgcn_rca_final.pt",
+        help="Output checkpoint filename",
+    )
     args = parser.parse_args()
 
     train(

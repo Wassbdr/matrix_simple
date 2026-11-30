@@ -40,7 +40,10 @@ def test_save_load_round_trip(tmp_path):
     assert bundle.node_names == NODE_NAMES
     assert torch.equal(bundle.edge_index, EDGE_INDEX)
     assert bundle.metadata["config"] == {
-        "num_features": F, "hidden_dim": H, "num_nodes": N, "k": K,
+        "num_features": F,
+        "hidden_dim": H,
+        "num_nodes": N,
+        "k": K,
     }
     for key_src, key_dst in zip(model.state_dict(), bundle.model.state_dict()):
         assert key_src == key_dst
@@ -64,11 +67,17 @@ def test_mlflow_run_id_cross_link(tmp_path):
     torch.manual_seed(0)
     model = SelectThenAnalyze(num_features=F, hidden_dim=H, num_nodes=N, k=K)
     save_bundle(
-        str(tmp_path), model=model, node_names=NODE_NAMES, edge_index=EDGE_INDEX,
+        str(tmp_path),
+        model=model,
+        node_names=NODE_NAMES,
+        edge_index=EDGE_INDEX,
         scaler_mean=np.zeros(F, dtype=np.float32),
         scaler_scale=np.ones(F, dtype=np.float32),
-        num_features=F, hidden_dim=H, k=K,
-        training_info={"avg1_mean": 0.5}, mlflow_run_id="abc123def456",
+        num_features=F,
+        hidden_dim=H,
+        k=K,
+        training_info={"avg1_mean": 0.5},
+        mlflow_run_id="abc123def456",
     )
     bundle = load_bundle(str(tmp_path))
     assert bundle.metadata["model_card"]["mlflow_run_id"] == "abc123def456"

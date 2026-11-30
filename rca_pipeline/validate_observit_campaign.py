@@ -59,10 +59,14 @@ def _summarize(paths: List[str]) -> Dict[str, object]:
                 root_causes[rc] += int(n)
 
         if "failure_type" in an.columns:
-            for ft, n in an["failure_type"].fillna("unknown").astype(str).value_counts().to_dict().items():
+            for ft, n in (
+                an["failure_type"].fillna("unknown").astype(str).value_counts().to_dict().items()
+            ):
                 failure_types[ft] += int(n)
         if "scenario" in an.columns:
-            for sc, n in an["scenario"].fillna("unknown").astype(str).value_counts().to_dict().items():
+            for sc, n in (
+                an["scenario"].fillna("unknown").astype(str).value_counts().to_dict().items()
+            ):
                 scenarios[sc] += int(n)
 
     return {
@@ -95,7 +99,9 @@ def _evaluate(summary: Dict[str, object]) -> Dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate ObservIT dataset campaign quality")
-    parser.add_argument("--input-dir", type=str, required=True, help="Directory containing dataset_*.csv")
+    parser.add_argument(
+        "--input-dir", type=str, required=True, help="Directory containing dataset_*.csv"
+    )
     parser.add_argument("--output-json", type=str, default=None, help="Optional JSON output path")
     args = parser.parse_args()
 

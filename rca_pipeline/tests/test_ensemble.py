@@ -22,11 +22,11 @@ def test_softmax_is_a_distribution():
 
 
 def test_soft_vote_averages_probabilities():
-    za = np.array([10.0, 0.0, 0.0])   # model A certain of node 0
-    zb = np.array([0.0, 10.0, 0.0])   # model B certain of node 1
+    za = np.array([10.0, 0.0, 0.0])  # model A certain of node 0
+    zb = np.array([0.0, 10.0, 0.0])  # model B certain of node 1
     p = soft_vote(za, zb)
     assert np.isclose(p.sum(), 1.0)
-    assert np.isclose(p[0], p[1])      # equal weights → tie between 0 and 1
+    assert np.isclose(p[0], p[1])  # equal weights → tie between 0 and 1
     assert p[2] < p[0]
 
 
@@ -50,8 +50,8 @@ def test_soft_vote_scale_invariance_motivation():
 
 
 def test_confidence_weighted_vote_favors_confident_model():
-    za = np.array([10.0, 0.0])       # very confident → weight ≈ 1
-    zb = np.array([0.0, 0.1])        # nearly uniform → weight ≈ 0.5
+    za = np.array([10.0, 0.0])  # very confident → weight ≈ 1
+    zb = np.array([0.0, 0.1])  # nearly uniform → weight ≈ 0.5
     p = confidence_weighted_vote(za, zb)
     assert np.argmax(p) == 0
 

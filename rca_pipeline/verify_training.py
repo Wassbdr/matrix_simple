@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 # Data loading helpers
 # ---------------------------------------------------------------------------
 
+
 def load_dataset(filepath: str) -> List[Data]:
     """Loads the windowed PyTorch Geometric dataset from disk."""
     try:
@@ -108,6 +109,7 @@ def extract_mini_batch(
 # Gradient flow inspection
 # ---------------------------------------------------------------------------
 
+
 def inspect_gradient_flow(model: SpatioTemporalRCA, epoch: int) -> None:
     """
     Computes and logs the L2 norm of gradients for the three major
@@ -154,7 +156,7 @@ def inspect_gradient_flow(model: SpatioTemporalRCA, epoch: int) -> None:
             else:
                 total_norm += param.grad.data.norm(2).item() ** 2
 
-        total_norm = total_norm ** 0.5
+        total_norm = total_norm**0.5
 
         if not has_none_grad and total_norm == 0.0:
             logger.critical(
@@ -174,6 +176,7 @@ def inspect_gradient_flow(model: SpatioTemporalRCA, epoch: int) -> None:
 # ---------------------------------------------------------------------------
 # Mask collapse check
 # ---------------------------------------------------------------------------
+
 
 def check_mask_collapse(mask_probs: torch.Tensor, epoch: int) -> None:
     """
@@ -219,6 +222,7 @@ def check_mask_collapse(mask_probs: torch.Tensor, epoch: int) -> None:
 # ---------------------------------------------------------------------------
 # Main sanity check procedure
 # ---------------------------------------------------------------------------
+
 
 def run_sanity_check(
     dataset_path: str = "dataset_windows.pt",
@@ -325,12 +329,8 @@ def run_sanity_check(
     logger.info("  Final L_InfoNCE : %.6f", l_nce.item())
     logger.info("  Final L_GIB     : %.6f", l_gib.item())
     logger.info("  Final Beta      : %.4f", beta)
-    logger.info(
-        "  If L_InfoNCE dropped significantly, the model has learning capacity."
-    )
-    logger.info(
-        "  If no CRITICAL gradient alerts appeared, reparameterization is intact."
-    )
+    logger.info("  If L_InfoNCE dropped significantly, the model has learning capacity.")
+    logger.info("  If no CRITICAL gradient alerts appeared, reparameterization is intact.")
     logger.info("=" * 70)
 
 

@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import Dict, List
 
 CHAOS_SCENARIOS = [
-    ("catalogue",     "stress-cpu-catalogue",                       "hard"),
-    ("carts",         "stress-mem-carts",                           "hard"),
-    ("orders-db",     "network-delay-orders-to-orders-db",          "cascade"),
-    ("catalogue-db",  "network-loss-catalogue-to-catalogue-db",     "gray"),
-    ("user",          "pod-kill-user",                              "hard"),
+    ("catalogue", "stress-cpu-catalogue", "hard"),
+    ("carts", "stress-mem-carts", "hard"),
+    ("orders-db", "network-delay-orders-to-orders-db", "cascade"),
+    ("catalogue-db", "network-loss-catalogue-to-catalogue-db", "gray"),
+    ("user", "pod-kill-user", "hard"),
 ]
 
 
@@ -59,20 +59,21 @@ def load_observit(path: Path) -> Dict[str, Dict[str, tuple]]:
     return result
 
 
-def render_table(metrics_only: Dict[str, Dict[str, tuple]],
-                 mm: Dict[str, Dict[str, tuple]]) -> str:
+def render_table(metrics_only: Dict[str, Dict[str, tuple]], mm: Dict[str, Dict[str, tuple]]) -> str:
     lines = []
     lines.append("# ObservIT cluster - per-scenario breakdown")
     lines.append("")
     lines.append("Source: `results_transmission/paper_benchmark_observit{,_mm}.json`.")
-    lines.append("Five chaos scenarios from `scripts/run_sockshop_campaign.sh`, "
-                 "five seeds each (42, 123, 7, 1337, 2025).")
+    lines.append(
+        "Five chaos scenarios from `scripts/run_sockshop_campaign.sh`, "
+        "five seeds each (42, 123, 7, 1337, 2025)."
+    )
     lines.append("Values are Avg@1 mean +/- std across 5 seeds.")
     lines.append("")
     lines.append("## Scenario x Model matrix")
     lines.append("")
     header = "| Scenario | Failure Type | Root Cause | STA | GATv2 | Late-STGCN+GIB |"
-    sep    = "|---|---|---|---:|---:|---:|"
+    sep = "|---|---|---|---:|---:|---:|"
     lines.append(header)
     lines.append(sep)
     for rc, scenario, ftype in CHAOS_SCENARIOS:
@@ -88,7 +89,9 @@ def render_table(metrics_only: Dict[str, Dict[str, tuple]],
 
     lines.append("## Aggregated by failure type")
     lines.append("")
-    lines.append("| Failure type | Scenarios | STA mean Avg@1 | GATv2 mean Avg@1 | Late-STGCN+GIB mean Avg@1 |")
+    lines.append(
+        "| Failure type | Scenarios | STA mean Avg@1 | GATv2 mean Avg@1 | Late-STGCN+GIB mean Avg@1 |"
+    )
     lines.append("|---|---|---:|---:|---:|")
     for ftype in ("hard", "cascade", "gray"):
         scenarios = [(rc, sc) for rc, sc, ft in CHAOS_SCENARIOS if ft == ftype]
@@ -98,11 +101,9 @@ def render_table(metrics_only: Dict[str, Dict[str, tuple]],
             if model not in metrics_only:
                 cells.append("n/a")
                 continue
-            means = [metrics_only[model][rc][0]
-                     for rc, _ in scenarios
-                     if rc in metrics_only[model]]
+            means = [metrics_only[model][rc][0] for rc, _ in scenarios if rc in metrics_only[model]]
             if means:
-                cells.append(f"{sum(means)/len(means):.3f}")
+                cells.append(f"{sum(means) / len(means):.3f}")
             else:
                 cells.append("n/a")
         lines.append("| " + " | ".join(cells) + " |")
@@ -117,25 +118,31 @@ def render_table(metrics_only: Dict[str, Dict[str, tuple]],
     gray_rc = "catalogue-db"
     if gray_rc in sta and gray_rc in gatv2:
         sta_gray, gatv2_gray = sta[gray_rc][0], gatv2[gray_rc][0]
-        obs.append(f"- **Gray failure (`{gray_rc}` / network-loss)**: "
-                   f"STA Avg@1 = {sta_gray:.3f}, GATv2 Avg@1 = {gatv2_gray:.3f}. "
-                   "This is the hardest scenario for STA's hard top-k selector when "
-                   "the signal sits in a sub-threshold metric.")
+        obs.append(
+            f"- **Gray failure (`{gray_rc}` / network-loss)**: "
+            f"STA Avg@1 = {sta_gray:.3f}, GATv2 Avg@1 = {gatv2_gray:.3f}. "
+            "This is the hardest scenario for STA's hard top-k selector when "
+            "the signal sits in a sub-threshold metric."
+        )
     cascade_rc = "orders-db"
     if cascade_rc in sta and cascade_rc in gatv2:
         sta_c, gatv2_c = sta[cascade_rc][0], gatv2[cascade_rc][0]
-        obs.append(f"- **Cascade failure (`{cascade_rc}` / network-delay)**: "
-                   f"STA Avg@1 = {sta_c:.3f}, GATv2 Avg@1 = {gatv2_c:.3f}. "
-                   "Multi-hop propagation; GATv2's soft attention can spread weight "
-                   "along the cascade chain.")
+        obs.append(
+            f"- **Cascade failure (`{cascade_rc}` / network-delay)**: "
+            f"STA Avg@1 = {sta_c:.3f}, GATv2 Avg@1 = {gatv2_c:.3f}. "
+            "Multi-hop propagation; GATv2's soft attention can spread weight "
+            "along the cascade chain."
+        )
     hard_scens = [(rc, sc) for rc, sc, ft in CHAOS_SCENARIOS if ft == "hard"]
     hard_sta = [sta[rc][0] for rc, _ in hard_scens if rc in sta]
     hard_gatv2 = [gatv2[rc][0] for rc, _ in hard_scens if rc in gatv2]
     if hard_sta and hard_gatv2:
-        obs.append(f"- **Hard failures** (CPU stress, memory stress, pod-kill): "
-                   f"STA mean = {sum(hard_sta)/len(hard_sta):.3f}, "
-                   f"GATv2 mean = {sum(hard_gatv2)/len(hard_gatv2):.3f}. "
-                   "Both models handle isolated, high-signal anomalies well.")
+        obs.append(
+            f"- **Hard failures** (CPU stress, memory stress, pod-kill): "
+            f"STA mean = {sum(hard_sta) / len(hard_sta):.3f}, "
+            f"GATv2 mean = {sum(hard_gatv2) / len(hard_gatv2):.3f}. "
+            "Both models handle isolated, high-signal anomalies well."
+        )
     for line in obs:
         lines.append(line)
     lines.append("")
@@ -144,12 +151,13 @@ def render_table(metrics_only: Dict[str, Dict[str, tuple]],
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--observit", required=True, type=Path,
-                        help="Path to paper_benchmark_observit.json")
-    parser.add_argument("--observit-mm", type=Path,
-                        help="Path to paper_benchmark_observit_mm.json (optional)")
-    parser.add_argument("--output", type=Path,
-                        help="Output markdown file (default: stdout)")
+    parser.add_argument(
+        "--observit", required=True, type=Path, help="Path to paper_benchmark_observit.json"
+    )
+    parser.add_argument(
+        "--observit-mm", type=Path, help="Path to paper_benchmark_observit_mm.json (optional)"
+    )
+    parser.add_argument("--output", type=Path, help="Output markdown file (default: stdout)")
     args = parser.parse_args()
 
     metrics_only = load_observit(args.observit)

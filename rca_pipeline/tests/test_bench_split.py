@@ -32,4 +32,9 @@ def test_committed_split_lists_its_parts():
     assert split["parts"]["dev/re2/tt"]["cases"] == 36
     assert split["parts"]["heldout/re2/tt"]["cases"] == 54
     assert len(split["re2_dev"]) == 108
-    assert set(manifest(_cases())["parts"]) >= {"dev/re1/ob", "dev/re2/ob", "heldout/re2/ob", "heldout/re3/ob"}
+    assert set(manifest(_cases())["parts"]) >= {
+        "dev/re1/ob",
+        "dev/re2/ob",
+        "heldout/re2/ob",
+        "heldout/re3/ob",
+    }

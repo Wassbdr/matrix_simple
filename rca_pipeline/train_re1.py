@@ -23,8 +23,15 @@ def main() -> None:
     samples = [prepare(case, *read_window(case, ROWS), "relative") for case in cases]
     model, _, mean, scale = fit(samples, SEED, EPOCHS, "relative")
     torch.save(
-        {"state": model.state_dict(), "mean": mean, "scale": scale, "hidden_dim": model.hidden_dim,
-         "k": model.k, "rows": ROWS, "version": "re1-pooled-seed42-v1"},
+        {
+            "state": model.state_dict(),
+            "mean": mean,
+            "scale": scale,
+            "hidden_dim": model.hidden_dim,
+            "k": model.k,
+            "rows": ROWS,
+            "version": "re1-pooled-seed42-v1",
+        },
         args.output,
     )
     print(f"Wrote {args.output} (RE1, {len(cases)} cases, seed {SEED}).")

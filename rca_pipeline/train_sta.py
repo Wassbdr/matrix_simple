@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 # Dataset utilities
 # ---------------------------------------------------------------------------
 
+
 def load_scalable_dataset(filepath: str):
     """Load a scalable dataset produced by simulated_data_scalable.py."""
     payload = torch.load(filepath, weights_only=False)
@@ -57,12 +58,16 @@ def load_scalable_dataset(filepath: str):
     return payload, None
 
 
-def stratified_split(dataset: List[Data], name_to_idx: Dict[str, int],
-                     train_ratio: float = 0.8):
+def stratified_split(dataset: List[Data], name_to_idx: Dict[str, int], train_ratio: float = 0.8):
     healthy = [d for d in dataset if d.y is None or d.y.item() == 0]
-    anomalous = [d for d in dataset
-                 if d.y is not None and d.y.item() == 1
-                 and hasattr(d, 'root_cause') and d.root_cause[0] in name_to_idx]
+    anomalous = [
+        d
+        for d in dataset
+        if d.y is not None
+        and d.y.item() == 1
+        and hasattr(d, "root_cause")
+        and d.root_cause[0] in name_to_idx
+    ]
 
     h_split = int(len(healthy) * train_ratio)
     train = healthy[:h_split]
@@ -83,6 +88,7 @@ def stratified_split(dataset: List[Data], name_to_idx: Dict[str, int],
 # Sparsity loss (L1 on M_soft)
 # ---------------------------------------------------------------------------
 
+
 def sparsity_loss_l1(M_soft: torch.Tensor) -> torch.Tensor:
     """||M_soft||_1 averaged over batch.  M_soft: [B, N]."""
     return M_soft.abs().sum(dim=-1).mean()
@@ -97,7 +103,7 @@ def asymmetric_sparsity_loss(
         healthy  (U=0):     push M -> 0          (L2)
         anomalous (|U|_0=1): push M -> sparse     (L1 + neg-entropy)
     """
-    loss_h = (M_soft_healthy ** 2).sum(dim=-1).mean()
+    loss_h = (M_soft_healthy**2).sum(dim=-1).mean()
 
     # Anomalous: L1 + negative entropy
     loss_l1 = M_soft_anomalous.abs().sum(dim=-1).mean()
@@ -113,6 +119,7 @@ def asymmetric_sparsity_loss(
 # ---------------------------------------------------------------------------
 # Training
 # ---------------------------------------------------------------------------
+
 
 def train_sta(
     dataset_path: str,
@@ -154,9 +161,14 @@ def train_sta(
     logger.info("Train: %d / %d total", len(train_data), len(dataset))
 
     healthy = [d for d in train_data if d.y is not None and d.y.item() == 0]
-    anomalous = [d for d in train_data
-                 if d.y is not None and d.y.item() == 1
-                 and hasattr(d, 'root_cause') and d.root_cause[0] in name_to_idx]
+    anomalous = [
+        d
+        for d in train_data
+        if d.y is not None
+        and d.y.item() == 1
+        and hasattr(d, "root_cause")
+        and d.root_cause[0] in name_to_idx
+    ]
     logger.info("Healthy: %d, Anomalous: %d", len(healthy), len(anomalous))
 
     # Build tensors
@@ -206,8 +218,8 @@ def train_sta(
             n_batches = 0
 
             for start in range(0, min(n_h, n_n), batch_size):
-                idx_h = perm_h[start:start + batch_size]
-                idx_n = perm_n[start:start + batch_size]
+                idx_h = perm_h[start : start + batch_size]
+                idx_n = perm_n[start : start + batch_size]
                 B_h, B_n = idx_h.size(0), idx_n.size(0)
 
                 optimizer.zero_grad()
@@ -215,26 +227,40 @@ def train_sta(
                 # Full forward through model - InfoNCE on Z_subgraph (not H_fast)
                 logits_a, M_soft_a, _, _ = model(x_anchor[idx_h], edge_index)
                 x_pos_aug = augment_positive(
-                    x_positive[idx_h], noise_sigma=0.05,
-                    jitter_shift=1, feature_mask_ratio=0.1,
+                    x_positive[idx_h],
+                    noise_sigma=0.05,
+                    jitter_shift=1,
+                    feature_mask_ratio=0.1,
                 )
                 logits_p, M_soft_p, _, _ = model(x_pos_aug, edge_index)
                 logits_n, M_soft_n, _, _ = model(x_negative[idx_n], edge_index)
 
                 # Graph-level embeddings from scorer logits (Z_subgraph path)
                 # Replace -inf with 0 for mean-pooling stability
-                z_a = logits_a.clamp(min=-10.0).mean(dim=1)                  # [B_h, 1] -> expand
+                z_a = logits_a.clamp(min=-10.0).mean(dim=1)  # [B_h, 1] -> expand
                 z_p = logits_p.clamp(min=-10.0).mean(dim=1)
                 z_n = logits_n.clamp(min=-10.0).mean(dim=1)
                 # Project to embedding space for contrastive loss
-                z_a_full = model.light_encoder(x_anchor[idx_h].view(B_h * num_nodes, num_features, -1)).view(B_h, num_nodes, -1)
-                z_p_full = model.light_encoder(x_pos_aug.view(B_h * num_nodes, num_features, -1)).view(B_h, num_nodes, -1)
-                z_n_full = model.light_encoder(x_negative[idx_n].view(B_n * num_nodes, num_features, -1)).view(B_n, num_nodes, -1)
+                z_a_full = model.light_encoder(
+                    x_anchor[idx_h].view(B_h * num_nodes, num_features, -1)
+                ).view(B_h, num_nodes, -1)
+                z_p_full = model.light_encoder(
+                    x_pos_aug.view(B_h * num_nodes, num_features, -1)
+                ).view(B_h, num_nodes, -1)
+                z_n_full = model.light_encoder(
+                    x_negative[idx_n].view(B_n * num_nodes, num_features, -1)
+                ).view(B_n, num_nodes, -1)
 
                 # Weighted mean pool using M_soft as attention (end-to-end gradient)
-                h_a = (z_a_full * M_soft_a.unsqueeze(-1)).sum(1) / (M_soft_a.sum(1, keepdim=True) + 1e-8)
-                h_p = (z_p_full * M_soft_p.unsqueeze(-1)).sum(1) / (M_soft_p.sum(1, keepdim=True) + 1e-8)
-                h_n = (z_n_full * M_soft_n.unsqueeze(-1)).sum(1) / (M_soft_n.sum(1, keepdim=True) + 1e-8)
+                h_a = (z_a_full * M_soft_a.unsqueeze(-1)).sum(1) / (
+                    M_soft_a.sum(1, keepdim=True) + 1e-8
+                )
+                h_p = (z_p_full * M_soft_p.unsqueeze(-1)).sum(1) / (
+                    M_soft_p.sum(1, keepdim=True) + 1e-8
+                )
+                h_n = (z_n_full * M_soft_n.unsqueeze(-1)).sum(1) / (
+                    M_soft_n.sum(1, keepdim=True) + 1e-8
+                )
 
                 l_nce = info_nce_loss(h_a, h_p, h_n, nce_temperature)
 
@@ -258,11 +284,13 @@ def train_sta(
                     _, ma, _, _ = model(x_anchor[:64], edge_index)
                     _, mn, _, _ = model(x_negative[:64], edge_index)
                 logger.info(
-                    "[Phase1] Ep %03d/%03d | Loss %.4f | beta %.2f | "
-                    "M_h_mean %.3f | M_a_mean %.3f",
-                    epoch, contrastive_epochs,
-                    epoch_loss / max(n_batches, 1), beta,
-                    ma.mean().item(), mn.mean().item(),
+                    "[Phase1] Ep %03d/%03d | Loss %.4f | beta %.2f | M_h_mean %.3f | M_a_mean %.3f",
+                    epoch,
+                    contrastive_epochs,
+                    epoch_loss / max(n_batches, 1),
+                    beta,
+                    ma.mean().item(),
+                    mn.mean().item(),
                 )
 
     # ===================================================================
@@ -273,7 +301,8 @@ def train_sta(
     x_sup = x_negative
     y_sup = torch.tensor(
         [name_to_idx[d.root_cause[0]] for d in anomalous],
-        dtype=torch.long, device=device,
+        dtype=torch.long,
+        device=device,
     )
 
     param_groups = [
@@ -298,7 +327,7 @@ def train_sta(
         n_batches = 0
 
         for start in range(0, n_sup, batch_size):
-            idx = perm[start:start + batch_size]
+            idx = perm[start : start + batch_size]
             x_b = x_sup[idx]
             y_b = y_sup[idx]
 
@@ -334,9 +363,9 @@ def train_sta(
 
         if epoch % 20 == 0 or epoch == supervised_epochs - 1:
             logger.info(
-                "[Phase2] Ep %03d/%03d | Loss %.4f | Acc %.4f | "
-                "RC-in-top-%d %.4f | M_mean %.3f",
-                epoch, supervised_epochs,
+                "[Phase2] Ep %03d/%03d | Loss %.4f | Acc %.4f | RC-in-top-%d %.4f | M_mean %.3f",
+                epoch,
+                supervised_epochs,
                 ep_loss / max(n_batches, 1),
                 ep_correct / n_sup,
                 k,
@@ -348,15 +377,18 @@ def train_sta(
     # Save
     # ===================================================================
     ckpt_path = os.path.join(checkpoint_dir, out_checkpoint)
-    torch.save({
-        "model_state_dict": model.state_dict(),
-        "num_features": num_features,
-        "hidden_dim": hidden_dim,
-        "num_nodes": num_nodes,
-        "k": k,
-        "node_names": node_names,
-        "mode": "select_then_analyze",
-    }, ckpt_path)
+    torch.save(
+        {
+            "model_state_dict": model.state_dict(),
+            "num_features": num_features,
+            "hidden_dim": hidden_dim,
+            "num_nodes": num_nodes,
+            "k": k,
+            "node_names": node_names,
+            "mode": "select_then_analyze",
+        },
+        ckpt_path,
+    )
     logger.info("Checkpoint saved to %s", ckpt_path)
 
 
@@ -367,13 +399,19 @@ def train_sta(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train SelectThenAnalyze (STA)")
     parser.add_argument("--dataset", type=str, required=True)
-    parser.add_argument("--node-names", type=str, default="auto",
-                        help="'auto' reads from dataset, 'large' for 20-node, 'small' for 5-node")
-    parser.add_argument("--num-nodes", type=int, default=None,
-                        help="Override num_nodes (for scalable datasets)")
+    parser.add_argument(
+        "--node-names",
+        type=str,
+        default="auto",
+        help="'auto' reads from dataset, 'large' for 20-node, 'small' for 5-node",
+    )
+    parser.add_argument(
+        "--num-nodes", type=int, default=None, help="Override num_nodes (for scalable datasets)"
+    )
     parser.add_argument("--hidden-dim", type=int, default=32)
-    parser.add_argument("--k", type=int, default=None,
-                        help="Selector top-k; omit for automatic get_optimal_k(N)")
+    parser.add_argument(
+        "--k", type=int, default=None, help="Selector top-k; omit for automatic get_optimal_k(N)"
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--supervised-epochs", type=int, default=100)
@@ -391,13 +429,17 @@ if __name__ == "__main__":
         if isinstance(payload, dict) and "node_names" in payload:
             node_names = payload["node_names"]
         else:
-            raise ValueError("Dataset does not contain node_names. "
-                             "Specify --node-names large|small or regenerate.")
+            raise ValueError(
+                "Dataset does not contain node_names. "
+                "Specify --node-names large|small or regenerate."
+            )
     elif args.node_names == "large":
         from simulated_data_large import NODE_NAMES_LARGE
+
         node_names = NODE_NAMES_LARGE
     elif args.node_names == "small":
         from common import NODE_NAMES
+
         node_names = NODE_NAMES
     else:
         raise ValueError(f"Unknown --node-names: {args.node_names}")

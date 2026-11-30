@@ -38,7 +38,9 @@ def test_group_folds_hold_out_each_pair_once():
 
 def test_default_workers_follow_available_memory(monkeypatch):
     monkeypatch.setattr(bench.os, "cpu_count", lambda: 16)
-    monkeypatch.setattr(bench.Path, "read_text", lambda *_a, **_k: "MemTotal: 1 kB\nMemAvailable: 7340032 kB\n")
+    monkeypatch.setattr(
+        bench.Path, "read_text", lambda *_a, **_k: "MemTotal: 1 kB\nMemAvailable: 7340032 kB\n"
+    )
     assert bench.default_workers() == 3
     monkeypatch.setattr(bench.Path, "read_text", lambda *_a, **_k: "MemAvailable: 67108864 kB\n")
     assert bench.default_workers() == 16
@@ -53,12 +55,25 @@ def test_long_budget_applies_only_to_slow_methods_on_train_ticket():
 def test_paired_bootstrap_picks_best_reference_and_separates_timeouts():
     rows = []
     for i in range(40):
-        meta = {"case": f"c{i}", "suite": "re2", "system": "ob", "seed": 7, "answer": "a",
-                "cohorts": ["all"], "latency_ms": 1.0}
+        meta = {
+            "case": f"c{i}",
+            "suite": "re2",
+            "system": "ob",
+            "seed": 7,
+            "answer": "a",
+            "cohorts": ["all"],
+            "latency_ms": 1.0,
+        }
         rows.append({**meta, "method": "sta", "status": "ok", "ranks": ["a"]})
         rows.append({**meta, "method": "baro", "status": "ok", "ranks": ["a" if i < 10 else "b"]})
-        rows.append({**meta, "method": "nsigma", "status": "ok" if i < 30 else "timeout",
-                     "ranks": ["a" if i < 20 else "b"] if i < 30 else []})
+        rows.append(
+            {
+                **meta,
+                "method": "nsigma",
+                "status": "ok" if i < 30 else "timeout",
+                "ranks": ["a" if i < 20 else "b"] if i < 30 else [],
+            }
+        )
     best, delta, low, high, p, n = paired_bootstrap(rows)
     assert (best, n) == ("nsigma", 40)
     assert delta == pytest.approx(0.5) and 0 < low < delta < high and p < 0.01
@@ -67,11 +82,13 @@ def test_paired_bootstrap_picks_best_reference_and_separates_timeouts():
 
 
 def test_rcaeval_avg5_and_failures():
-    result = score([
-        {"answer": "a", "ranks": ["a"], "status": "ok"},
-        {"answer": "a", "ranks": ["b", "c", "a"], "status": "ok"},
-        {"answer": "a", "ranks": ["a"], "status": "timeout"},
-    ])
+    result = score(
+        [
+            {"answer": "a", "ranks": ["a"], "status": "ok"},
+            {"answer": "a", "ranks": ["b", "c", "a"], "status": "ok"},
+            {"answer": "a", "ranks": ["a"], "status": "timeout"},
+        ]
+    )
     assert result == pytest.approx({"ac1": 1 / 3, "ac3": 2 / 3, "avg5": 8 / 15})
 
 
@@ -95,20 +112,40 @@ def test_circa_fallback_is_a_cached_timeout(tmp_path, monkeypatch):
     result = bench_reference.compute(job)
     assert result["status"] == "timeout"
     assert result["ranks"] == []
-    monkeypatch.setattr(bench_reference, "read_window", lambda *_: pytest.fail("cached prediction expected"))
+    monkeypatch.setattr(
+        bench_reference, "read_window", lambda *_: pytest.fail("cached prediction expected")
+    )
     assert bench_reference.compute(job) == result
 
 
 def test_report_marks_fixed_train_ticket_sample_and_pending_references():
     metadata = {"system": "tt", "suite": "re1", "seed": 42, "answer": "cart", "latency_ms": 2}
     run = {
-        "variant": "relative", "command": "bench", "cpu": "CPU", "seeds": [42],
-        "rows": 300, "tt_limit": 12, "folds": 5, "timeout": 90, "tt_timeout": 1800,
+        "variant": "relative",
+        "command": "bench",
+        "cpu": "CPU",
+        "seeds": [42],
+        "rows": 300,
+        "tt_limit": 12,
+        "folds": 5,
+        "timeout": 90,
+        "tt_timeout": 1800,
         "cases": [
-            {**metadata, "method": "sta", "cohorts": ["all", "fixed TT sample"],
-             "status": "ok", "ranks": ["cart"], "case": "c1"},
-            {**metadata, "method": "circa", "cohorts": ["fixed TT sample"],
-             "status": "pending", "ranks": []},
+            {
+                **metadata,
+                "method": "sta",
+                "cohorts": ["all", "fixed TT sample"],
+                "status": "ok",
+                "ranks": ["cart"],
+                "case": "c1",
+            },
+            {
+                **metadata,
+                "method": "circa",
+                "cohorts": ["fixed TT sample"],
+                "status": "pending",
+                "ranks": [],
+            },
         ],
     }
     report = summarize([run], run)
@@ -121,8 +158,9 @@ def test_sta_tail_preserves_short_downward_deviation(tmp_path):
     before = np.resize([-1, 0, 1], 36)
     after = np.zeros(STEPS * 5)
     after[1] = -8
-    frame = pd.DataFrame({"time": np.arange(len(before) + len(after)),
-                          "cart_cpu": np.concatenate([before, after])})
+    frame = pd.DataFrame(
+        {"time": np.arange(len(before) + len(after)), "cart_cpu": np.concatenate([before, after])}
+    )
     case = Case(tmp_path, "re1", "tt", "cart", "cpu")
     sample = prepare(case, frame, len(before), "tails")
     assert sample.names == ("cart",)
@@ -135,7 +173,11 @@ def test_train_ticket_errors_distinguish_selector_and_ranking_misses():
     fields = {"method": "sta", "system": "tt", "answer": "a", "fault": "disk"}
     rows = [
         {**fields, "suite": "re2", "ranks": ranks, "selector_hit": selected, "fault": fault}
-        for ranks, selected, fault in [(["a"], True, "disk"), (["b"], False, "disk"), (["b", "a"], True, "socket")]
+        for ranks, selected, fault in [
+            (["a"], True, "disk"),
+            (["b"], False, "disk"),
+            (["b", "a"], True, "socket"),
+        ]
     ]
     report = "\n".join(train_ticket_errors({"variant": "relative", "cases": rows}, {"disk"}))
     assert "| disk | 2 | 1 | 1 | 0 |" in report
@@ -144,8 +186,13 @@ def test_train_ticket_errors_distinguish_selector_and_ranking_misses():
 
 
 def test_change_prior_uses_unknown_metrics_without_changing_model_inputs(tmp_path):
-    frame = pd.DataFrame({"time": range(8), "cart_new_metric": [0, 1, 0, 1, 5, 5, 5, 5],
-                          "orders_cpu": [0, 1, 0, 1, 0, 1, 0, 1]})
+    frame = pd.DataFrame(
+        {
+            "time": range(8),
+            "cart_new_metric": [0, 1, 0, 1, 5, 5, 5, 5],
+            "orders_cpu": [0, 1, 0, 1, 0, 1, 0, 1],
+        }
+    )
     case = Case(tmp_path, "re1", "tt", "cart", "cpu")
     original = prepare(case, frame, 4, "relative")
     sample = prepare(case, frame, 4, "prior")

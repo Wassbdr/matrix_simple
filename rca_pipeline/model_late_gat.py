@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 # Temporal block (identical to model.py for fair comparison)
 # ---------------------------------------------------------------------------
 
+
 class TemporalConvBlock(nn.Module):
     """Conv1d temporal encoder with learned attention pooling. Input: [B*N, F, W]."""
 
@@ -66,9 +67,9 @@ class TemporalConvBlock(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         h = F.relu(self.conv1(x))
         h = F.relu(self.conv2(h))
-        h_t = h.permute(0, 2, 1)                                     # [B*N, W, H]
+        h_t = h.permute(0, 2, 1)  # [B*N, W, H]
         attn = F.softmax(self.temporal_attn(h_t).squeeze(-1), dim=-1)  # [B*N, W]
-        h = (h_t * attn.unsqueeze(-1)).sum(dim=1)                    # [B*N, H]
+        h = (h_t * attn.unsqueeze(-1)).sum(dim=1)  # [B*N, H]
         h = self.norm(h)
         return h
 
@@ -76,6 +77,7 @@ class TemporalConvBlock(nn.Module):
 # ---------------------------------------------------------------------------
 # GATv2 spatial encoder (replaces GCNConv + GIB)
 # ---------------------------------------------------------------------------
+
 
 class GATv2SpatialBlock(nn.Module):
     """
@@ -135,6 +137,7 @@ class GATv2SpatialBlock(nn.Module):
 # Node importance from attention (no GIB mask needed)
 # ---------------------------------------------------------------------------
 
+
 def compute_node_importance(
     edge_index: torch.Tensor,
     attn_weights: torch.Tensor,
@@ -161,6 +164,7 @@ def compute_node_importance(
 # ---------------------------------------------------------------------------
 # Full model: Late Bottleneck with GATv2
 # ---------------------------------------------------------------------------
+
 
 class SpatioTemporalRCA_GAT(nn.Module):
     """
@@ -194,7 +198,10 @@ class SpatioTemporalRCA_GAT(nn.Module):
 
         logger.info(
             "SpatioTemporalRCA_GAT: features=%d, hidden=%d, nodes=%d, heads=%d",
-            num_features, hidden_dim, num_nodes, gat_heads,
+            num_features,
+            hidden_dim,
+            num_nodes,
+            gat_heads,
         )
 
     def forward(
@@ -211,7 +218,7 @@ class SpatioTemporalRCA_GAT(nn.Module):
         """
         B, N, F_, W = x.shape
         x_flat = x.view(B * N, F_, W)
-        h_temp = self.temporal_block(x_flat)                          # [B*N, H]
+        h_temp = self.temporal_block(x_flat)  # [B*N, H]
 
         # Add self-loops to edge_index before batching (GATv2 add_self_loops=False)
         self_loops = torch.arange(N, device=x.device)
@@ -219,24 +226,23 @@ class SpatioTemporalRCA_GAT(nn.Module):
 
         if B > 1:
             offsets = torch.arange(B, device=x.device) * N
-            batch_ei = (
-                ei_with_sl.unsqueeze(0).expand(B, -1, -1)
-                + offsets.view(-1, 1, 1)
-            ).reshape(2, -1)
+            batch_ei = (ei_with_sl.unsqueeze(0).expand(B, -1, -1) + offsets.view(-1, 1, 1)).reshape(
+                2, -1
+            )
         else:
             batch_ei = ei_with_sl
 
-        h_spat, attn_w = self.spatial_block(h_temp, batch_ei)        # [B*N, H], [B*E]
+        h_spat, attn_w = self.spatial_block(h_temp, batch_ei)  # [B*N, H], [B*E]
 
         # Node importance from attention (batch-level)
         node_imp_flat = compute_node_importance(batch_ei, attn_w, B * N)  # [B*N]
 
         # Reshape to batch
-        h_spat_bat = h_spat.view(B, N, -1)                           # [B, N, H]
-        node_imp_bat = node_imp_flat.view(B, N)                       # [B, N]
+        h_spat_bat = h_spat.view(B, N, -1)  # [B, N, H]
+        node_imp_bat = node_imp_flat.view(B, N)  # [B, N]
 
         # Logits: combine scorer and attention importance
-        logits = self.scorer(h_spat_bat).squeeze(-1)                  # [B, N]
+        logits = self.scorer(h_spat_bat).squeeze(-1)  # [B, N]
         # Soft boost from attention (no hard masking, just additive signal)
         logits = logits + 0.3 * node_imp_bat
 

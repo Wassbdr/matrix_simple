@@ -25,12 +25,17 @@ def latency_chart(scaling: dict, destination: Path) -> None:
     for method, label, color in (("STA", "STA", GREEN), ("FullGraphGCN", "Full-graph GCN", BLUE)):
         points = [
             (row["N"], row["models"][method]["latency"]["median_ms"])
-            for row in scaling["latency"] if method in row["models"]
+            for row in scaling["latency"]
+            if method in row["models"]
         ]
         nodes, times = zip(*points)
         ax.plot(nodes, times, color=color, label=label, marker="o", linewidth=2.5)
     ax.set(xlabel="Services", ylabel="Median forward time (ms)")
-    ax.set_title(f"CPU latency with STA capped at {scaling['latency_config']['sta_k']} candidates", loc="left", pad=18)
+    ax.set_title(
+        f"CPU latency with STA capped at {scaling['latency_config']['sta_k']} candidates",
+        loc="left",
+        pad=18,
+    )
     ax.grid(alpha=0.15)
     ax.legend(facecolor=BG, labelcolor=FG, loc="upper left")
     fig.text(0.12, 0.05, hardware(scaling), color=MUTED)
@@ -47,13 +52,22 @@ def poster(sta_rank: int, baro_rank: int, destination: Path) -> None:
     fig = plt.figure(figsize=(12.8, 7.2), dpi=100, facecolor=BG)
     fig.text(0.075, 0.86, "RCAEval / ONLINE BOUTIQUE", color=BLUE, fontsize=16, weight="bold")
     fig.text(0.075, 0.72, "Find the service that failed.", color=FG, fontsize=43, weight="bold")
-    fig.text(0.075, 0.60, "A CPU fault was injected into the checkout service.",
-             color=MUTED, fontsize=17)
-    for x, title, value, color in [(0.075, "STA", sta_rank, GREEN), (0.53, "BARO", baro_rank, BLUE)]:
+    fig.text(
+        0.075, 0.60, "A CPU fault was injected into the checkout service.", color=MUTED, fontsize=17
+    )
+    for x, title, value, color in [
+        (0.075, "STA", sta_rank, GREEN),
+        (0.53, "BARO", baro_rank, BLUE),
+    ]:
         fig.text(x, 0.38, title, color=color, fontsize=20, weight="bold")
         fig.text(x, 0.22, f"Rank {value}", color=FG, fontsize=54, weight="bold")
-    fig.text(0.075, 0.095, f"Public case: {DEMO_CASE}  |  Injected service: {ROOT_CAUSE}",
-             color=MUTED, fontsize=14)
+    fig.text(
+        0.075,
+        0.095,
+        f"Public case: {DEMO_CASE}  |  Injected service: {ROOT_CAUSE}",
+        color=MUTED,
+        fontsize=14,
+    )
     fig.savefig(destination, facecolor=BG)
     plt.close(fig)
 
@@ -69,7 +83,9 @@ def write_showcase(sta_rank: int, baro_rank: int, scaling: dict) -> None:
         "approach": "Select-Then-Analyze measures pre/post metric changes, then runs a deep scorer only on the most suspect services.",
         "stack": ["Python", "PyTorch", "PyTorch Geometric", "FastAPI", "Docker"],
         "demo": {
-            "gif": "showcase/demo.gif", "mp4": "showcase/demo.mp4", "poster": "showcase/poster.png",
+            "gif": "showcase/demo.gif",
+            "mp4": "showcase/demo.mp4",
+            "poster": "showcase/poster.png",
             "kind": "public",
             "caption": "The installed CLI ranks an RCAEval Online Boutique CPU fault and compares it with the cached RCAEval BARO prediction.",
         },
@@ -84,7 +100,7 @@ def write_showcase(sta_rank: int, baro_rank: int, scaling: dict) -> None:
             {
                 "label": "Fitted synthetic CPU latency slopes (STA vs full-graph GCN)",
                 "value": f"{scaling['latency_slope_ms_per_1000_nodes']['STA']:.2f} vs "
-                         f"{scaling['latency_slope_ms_per_1000_nodes']['FullGraphGCN']:.2f} ms per 1,000 services",
+                f"{scaling['latency_slope_ms_per_1000_nodes']['FullGraphGCN']:.2f} ms per 1,000 services",
                 "command": "make scaling",
                 "setup": hardware(scaling),
             },
@@ -101,8 +117,16 @@ def write_showcase(sta_rank: int, baro_rank: int, scaling: dict) -> None:
 
 
 def main() -> None:
-    plt.rcParams.update({"text.color": FG, "axes.labelcolor": MUTED, "xtick.color": MUTED,
-                         "ytick.color": MUTED, "axes.edgecolor": MUTED, "font.size": 14})
+    plt.rcParams.update(
+        {
+            "text.color": FG,
+            "axes.labelcolor": MUTED,
+            "xtick.color": MUTED,
+            "ytick.color": MUTED,
+            "axes.edgecolor": MUTED,
+            "font.size": 14,
+        }
+    )
     ranked = json.loads((OUT / "build" / "sta.json").read_text())
     sta_rank = next(item["rank"] for item in ranked if item["service"] == ROOT_CAUSE)
     baro_rank = baro_ranks().index(ROOT_CAUSE) + 1

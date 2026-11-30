@@ -58,7 +58,9 @@ def to_frame(results: dict[str, list[dict]], label: str = "pod") -> pd.DataFrame
     return frame.reset_index(drop=True)
 
 
-def fetch(url: str, queries: dict[str, str], start: int, end: int, step: int, timeout: int = 30) -> dict:
+def fetch(
+    url: str, queries: dict[str, str], start: int, end: int, step: int, timeout: int = 30
+) -> dict:
     results = {}
     for metric, query in queries.items():
         response = requests.get(
@@ -69,32 +71,52 @@ def fetch(url: str, queries: dict[str, str], start: int, end: int, step: int, ti
         response.raise_for_status()
         payload = response.json()
         if payload.get("status") != "success":
-            raise ValueError(f"Prometheus rejected the {metric} query: {payload.get('error', payload)}")
+            raise ValueError(
+                f"Prometheus rejected the {metric} query: {payload.get('error', payload)}"
+            )
         results[metric] = payload["data"]["result"]
     return results
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", required=True, help="Prometheus base URL, for example http://localhost:9090")
+    parser.add_argument(
+        "--url", required=True, help="Prometheus base URL, for example http://localhost:9090"
+    )
     parser.add_argument("--incident-start", type=int, required=True, help="Unix seconds.")
-    parser.add_argument("--before", type=int, default=600, help="Seconds of normal operation to export.")
+    parser.add_argument(
+        "--before", type=int, default=600, help="Seconds of normal operation to export."
+    )
     parser.add_argument("--after", type=int, default=600, help="Seconds of incident to export.")
-    parser.add_argument("--step", type=int, default=15, help="Resolution in seconds; use the scrape interval.")
+    parser.add_argument(
+        "--step", type=int, default=15, help="Resolution in seconds; use the scrape interval."
+    )
     parser.add_argument("--namespace", default="default")
     parser.add_argument("--label", default="pod", help="Label that identifies a service.")
-    parser.add_argument("--queries", type=Path, help="JSON object mapping a metric suffix to PromQL.")
+    parser.add_argument(
+        "--queries", type=Path, help="JSON object mapping a metric suffix to PromQL."
+    )
     parser.add_argument("--output", type=Path, default=Path("incident.csv"))
     args = parser.parse_args(argv)
     queries = json.loads(args.queries.read_text()) if args.queries else DEFAULT_QUERIES
-    queries = {metric: query.replace("NAMESPACE", args.namespace) for metric, query in queries.items()}
+    queries = {
+        metric: query.replace("NAMESPACE", args.namespace) for metric, query in queries.items()
+    }
     frame = to_frame(
-        fetch(args.url, queries, args.incident_start - args.before, args.incident_start + args.after, args.step),
+        fetch(
+            args.url,
+            queries,
+            args.incident_start - args.before,
+            args.incident_start + args.after,
+            args.step,
+        ),
         args.label,
     )
     frame.to_csv(args.output, index=False)
-    print(f"Wrote {args.output}: {len(frame)} rows, {frame.shape[1] - 1} series. "
-          f"Rank with: rca rank {args.output} --inject-time {args.incident_start}")
+    print(
+        f"Wrote {args.output}: {len(frame)} rows, {frame.shape[1] - 1} series. "
+        f"Rank with: rca rank {args.output} --inject-time {args.incident_start}"
+    )
 
 
 if __name__ == "__main__":

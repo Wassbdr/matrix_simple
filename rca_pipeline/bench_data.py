@@ -65,7 +65,9 @@ def read_metrics(path: Path) -> pd.DataFrame:
     if path.suffix == ".json":
         raw = json.loads(path.read_text())
         if not isinstance(raw, dict):
-            raise ValueError("Use an RCAEval JSON object mapping metric names to [time, value] pairs.")
+            raise ValueError(
+                "Use an RCAEval JSON object mapping metric names to [time, value] pairs."
+            )
         frame = pd.DataFrame({name: dict(points) for name, points in raw.items() if points})
         frame.index.name = "time"
         return frame.reset_index()

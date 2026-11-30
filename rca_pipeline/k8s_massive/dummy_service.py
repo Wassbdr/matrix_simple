@@ -51,13 +51,22 @@ def api_data():
     for url in UPSTREAMS:
         try:
             r = requests.get(url, timeout=TIMEOUT_S)
-            children.append({"url": url, "status": r.status_code, "elapsed_ms": r.elapsed.total_seconds() * 1000})
+            children.append(
+                {
+                    "url": url,
+                    "status": r.status_code,
+                    "elapsed_ms": r.elapsed.total_seconds() * 1000,
+                }
+            )
         except requests.RequestException as exc:
             logger.warning("upstream %s failed: %s", url, exc)
             children.append({"url": url, "error": str(exc)})
     elapsed_ms = (time.time() - start) * 1000
     if any("error" in c for c in children):
-        raise HTTPException(status_code=502, detail={"service": SERVICE_NAME, "children": children, "elapsed_ms": elapsed_ms})
+        raise HTTPException(
+            status_code=502,
+            detail={"service": SERVICE_NAME, "children": children, "elapsed_ms": elapsed_ms},
+        )
     return {"service": SERVICE_NAME, "children": children, "elapsed_ms": elapsed_ms}
 
 

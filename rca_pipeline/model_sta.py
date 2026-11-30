@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 # Stage 1: Lightweight Encoder (full graph, O(N))
 # ---------------------------------------------------------------------------
 
+
 class LightEncoder(nn.Module):
     """
     Zero-hop temporal encoder (MLP_fast): Conv1d + attention pooling + MLP.
@@ -86,9 +87,9 @@ class LightEncoder(nn.Module):
         else:
             h = F.relu(self.temporal1(x_flat))
             h = F.relu(self.temporal2(h))
-            h_t = h.transpose(1, 2)                                        # [B*N, W, H]
-        attn = F.softmax(self.temp_attn(h_t).squeeze(-1), dim=-1)          # [B*N, W]
-        h = (h_t * attn.unsqueeze(-1)).sum(dim=1)                          # [B*N, H]
+            h_t = h.transpose(1, 2)  # [B*N, W, H]
+        attn = F.softmax(self.temp_attn(h_t).squeeze(-1), dim=-1)  # [B*N, W]
+        h = (h_t * attn.unsqueeze(-1)).sum(dim=1)  # [B*N, H]
         h = self.norm(h)
         h = self.proj(h)
         return h
@@ -97,6 +98,7 @@ class LightEncoder(nn.Module):
 # ---------------------------------------------------------------------------
 # Stage 2: Straight-Through Estimator Selector
 # ---------------------------------------------------------------------------
+
 
 class STESelector(nn.Module):
     """
@@ -161,10 +163,10 @@ class STESelector(nn.Module):
         if cond is not None:
             if self.cond_dim <= 0:
                 raise ValueError("cond passed but selector was built with cond_dim=0")
-            gamma, beta = self.film(cond).chunk(2, dim=-1)                  # [B, H] each
-            h = h * (1.0 + gamma.unsqueeze(1)) + beta.unsqueeze(1)          # [B, N, H]
+            gamma, beta = self.film(cond).chunk(2, dim=-1)  # [B, H] each
+            h = h * (1.0 + gamma.unsqueeze(1)) + beta.unsqueeze(1)  # [B, N, H]
 
-        logits = self.mlp(h).squeeze(-1)                                    # [B, N]
+        logits = self.mlp(h).squeeze(-1)  # [B, N]
 
         if self.training:
             # Gumbel noise for stochastic exploration
@@ -174,14 +176,14 @@ class STESelector(nn.Module):
         else:
             logits_noisy = logits
 
-        M_soft = torch.sigmoid(logits_noisy / self.temperature)             # [B, N]
+        M_soft = torch.sigmoid(logits_noisy / self.temperature)  # [B, N]
 
         # Discrete top-k selection
-        _, top_k_indices = torch.topk(M_soft, k, dim=-1)                   # [B, k]
-        top_k_indices, _ = top_k_indices.sort(dim=-1)                       # sort for pyg_subgraph
+        _, top_k_indices = torch.topk(M_soft, k, dim=-1)  # [B, k]
+        top_k_indices, _ = top_k_indices.sort(dim=-1)  # sort for pyg_subgraph
 
         M_hard = torch.zeros_like(M_soft)
-        M_hard.scatter_(1, top_k_indices, 1.0)                             # [B, N] binary
+        M_hard.scatter_(1, top_k_indices, 1.0)  # [B, N] binary
 
         # --- Straight-Through Estimator ---
         # forward:  M_ste.data  == M_hard  (binary)
@@ -195,15 +197,18 @@ class STESelector(nn.Module):
 # Stage 3: Deep Temporal Convolution (runs on k nodes only)
 # ---------------------------------------------------------------------------
 
+
 class DeepTemporalBlock(nn.Module):
     """Two-layer Conv1d + learned temporal attention.  Input: [B*k, F, W]."""
 
     def __init__(self, in_channels: int, hidden_dim: int, kernel_size: int = 3) -> None:
         super().__init__()
-        self.conv1 = nn.Conv1d(in_channels, hidden_dim, kernel_size=kernel_size,
-                               padding=kernel_size // 2)
-        self.conv2 = nn.Conv1d(hidden_dim, hidden_dim, kernel_size=kernel_size,
-                               padding=kernel_size // 2)
+        self.conv1 = nn.Conv1d(
+            in_channels, hidden_dim, kernel_size=kernel_size, padding=kernel_size // 2
+        )
+        self.conv2 = nn.Conv1d(
+            hidden_dim, hidden_dim, kernel_size=kernel_size, padding=kernel_size // 2
+        )
         self.norm = nn.BatchNorm1d(hidden_dim)
         self.temporal_attn = nn.Sequential(
             nn.Linear(hidden_dim, hidden_dim // 2),
@@ -214,9 +219,9 @@ class DeepTemporalBlock(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         h = F.relu(self.conv1(x))
         h = F.relu(self.conv2(h))
-        h_t = h.permute(0, 2, 1)                                           # [B*k, W, H]
-        attn = F.softmax(self.temporal_attn(h_t).squeeze(-1), dim=-1)       # [B*k, W]
-        h = (h_t * attn.unsqueeze(-1)).sum(dim=1)                           # [B*k, H]
+        h_t = h.permute(0, 2, 1)  # [B*k, W, H]
+        attn = F.softmax(self.temporal_attn(h_t).squeeze(-1), dim=-1)  # [B*k, W]
+        h = (h_t * attn.unsqueeze(-1)).sum(dim=1)  # [B*k, H]
         h = self.norm(h)
         return h
 
@@ -268,29 +273,29 @@ class S4TemporalBlock(nn.Module):
             y: [batch, hidden_dim, W] output sequence
         """
         batch, H, W = u.shape
-        A = -torch.exp(self.log_A)                                           # [H, S] negative for stability
+        A = -torch.exp(self.log_A)  # [H, S] negative for stability
         device = u.device
 
         # Discretize: A_bar = exp(A * dt), B_bar = (A_bar - I) @ inv(A) @ B ≈ B * dt
         dt = 1.0 / W
-        A_bar = torch.exp(A * dt)                                            # [H, S]
-        B_bar = self.B * dt                                                  # [H, S]
+        A_bar = torch.exp(A * dt)  # [H, S]
+        B_bar = self.B * dt  # [H, S]
 
         # Build convolution kernel via powers of A_bar (no in-place ops)
         # K[t] = C @ A_bar^t @ B_bar for t = 0..W-1
         power_list = [torch.ones(H, self.state_dim, device=device)]
         for t in range(1, W):
             power_list.append(power_list[-1] * A_bar)
-        powers = torch.stack(power_list, dim=-1)                              # [H, S, W]
+        powers = torch.stack(power_list, dim=-1)  # [H, S, W]
 
         # K = C^T @ powers @ B_bar: [H, W]
-        kernel = torch.einsum('hs,hsw,hs->hw', self.C, powers, B_bar)       # [H, W]
+        kernel = torch.einsum("hs,hsw,hs->hw", self.C, powers, B_bar)  # [H, W]
 
         # Convolve: y = u * K (causal convolution via FFT)
-        kernel_padded = F.pad(kernel, (0, W))                                # [H, 2W]
-        u_padded = F.pad(u, (0, W))                                          # [B, H, 2W]
-        K_f = torch.fft.rfft(kernel_padded, dim=-1)                          # [H, W+1]
-        U_f = torch.fft.rfft(u_padded, dim=-1)                               # [B, H, W+1]
+        kernel_padded = F.pad(kernel, (0, W))  # [H, 2W]
+        u_padded = F.pad(u, (0, W))  # [B, H, 2W]
+        K_f = torch.fft.rfft(kernel_padded, dim=-1)  # [H, W+1]
+        U_f = torch.fft.rfft(u_padded, dim=-1)  # [B, H, W+1]
         y = torch.fft.irfft(U_f * K_f.unsqueeze(0), n=2 * W, dim=-1)[..., :W]
 
         # D skip connection
@@ -302,13 +307,13 @@ class S4TemporalBlock(nn.Module):
         """x: [B*k, F, W] -> [B*k, H]"""
         batch, F_in, W = x.shape
         # Project input features to hidden_dim: [B*k, W, F] -> [B*k, W, H]
-        x_proj = self.input_proj(x.permute(0, 2, 1))                        # [B*k, W, H]
-        u = x_proj.permute(0, 2, 1)                                         # [B*k, H, W]
+        x_proj = self.input_proj(x.permute(0, 2, 1))  # [B*k, W, H]
+        u = x_proj.permute(0, 2, 1)  # [B*k, H, W]
 
-        y = self._ssm_scan(u)                                                # [B*k, H, W]
+        y = self._ssm_scan(u)  # [B*k, H, W]
 
         # Temporal pooling: take last hidden state (most informative for state-transition)
-        h = y[:, :, -1]                                                      # [B*k, H]
+        h = y[:, :, -1]  # [B*k, H]
         h = self.norm(h)
         h = h + self.output_proj(h)
         return h
@@ -336,6 +341,7 @@ def get_temporal_encoder(
 # Stage 3 (cont): Deep Spatial Convolution (runs on k-node subgraph)
 # ---------------------------------------------------------------------------
 
+
 class DeepSpatialBlock(nn.Module):
     """Two-layer GCN + residual on the selected subgraph."""
 
@@ -357,6 +363,7 @@ class DeepSpatialBlock(nn.Module):
 # Stage 4: Per-node Scorer with subgraph context
 # ---------------------------------------------------------------------------
 
+
 class SubgraphScorer(nn.Module):
     """Context-aware scoring: [node_emb || attention_context] -> scalar."""
 
@@ -376,16 +383,17 @@ class SubgraphScorer(nn.Module):
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         """h: [B, k, H] -> scores: [B, k]."""
-        attn = F.softmax(self.context_attn(h).squeeze(-1), dim=-1)         # [B, k]
-        context = (h * attn.unsqueeze(-1)).sum(dim=1, keepdim=True)         # [B, 1, H]
-        context = context.expand_as(h)                                      # [B, k, H]
-        h_cat = torch.cat([h, context], dim=-1)                             # [B, k, 2H]
-        return self.scorer(h_cat).squeeze(-1)                               # [B, k]
+        attn = F.softmax(self.context_attn(h).squeeze(-1), dim=-1)  # [B, k]
+        context = (h * attn.unsqueeze(-1)).sum(dim=1, keepdim=True)  # [B, 1, H]
+        context = context.expand_as(h)  # [B, k, H]
+        h_cat = torch.cat([h, context], dim=-1)  # [B, k, 2H]
+        return self.scorer(h_cat).squeeze(-1)  # [B, k]
 
 
 # ---------------------------------------------------------------------------
 # Vectorized subgraph extraction utility
 # ---------------------------------------------------------------------------
+
 
 def extract_subgraph_vectorized(
     x_masked: torch.Tensor,
@@ -430,19 +438,18 @@ def extract_subgraph_vectorized(
     x_flat = x_masked.reshape(B * N, x_masked.size(2), x_masked.size(3))
 
     # Batch offsets
-    offsets = torch.arange(B, device=device) * N                            # [B]
+    offsets = torch.arange(B, device=device) * N  # [B]
 
     # Batched edge_index (standard PyG convention)
     if B > 1:
-        batched_ei = (
-            edge_index.unsqueeze(0).expand(B, -1, -1)
-            + offsets.view(-1, 1, 1)
-        ).reshape(2, -1)                                                    # [2, B*E]
+        batched_ei = (edge_index.unsqueeze(0).expand(B, -1, -1) + offsets.view(-1, 1, 1)).reshape(
+            2, -1
+        )  # [2, B*E]
     else:
         batched_ei = edge_index
 
     # Global indices of selected nodes
-    batched_subset = (top_k_indices + offsets.unsqueeze(1)).reshape(-1)      # [B*k]
+    batched_subset = (top_k_indices + offsets.unsqueeze(1)).reshape(-1)  # [B*k]
 
     # Single vectorized subgraph extraction
     sub_ei, _ = pyg_subgraph(
@@ -453,7 +460,7 @@ def extract_subgraph_vectorized(
     )
 
     # Gather features
-    x_sub = x_flat[batched_subset]                                          # [B*k, F, W]
+    x_sub = x_flat[batched_subset]  # [B*k, F, W]
 
     return x_sub, sub_ei
 
@@ -501,7 +508,7 @@ class HierarchicalSelector(nn.Module):
 
         # Stage 1: Coarse selection -> top N/2
         k_coarse = max(k, N // 2)
-        logits_coarse = self.coarse_mlp(h).squeeze(-1)                       # [B, N]
+        logits_coarse = self.coarse_mlp(h).squeeze(-1)  # [B, N]
 
         if self.training:
             u = torch.rand_like(logits_coarse).clamp(1e-6, 1 - 1e-6)
@@ -514,10 +521,12 @@ class HierarchicalSelector(nn.Module):
         _, coarse_idx = torch.topk(M_coarse_soft, k_coarse, dim=-1)
 
         # Gather survivors
-        h_survivors = torch.gather(h, 1, coarse_idx.unsqueeze(-1).expand(-1, -1, H))  # [B, k_coarse, H]
+        h_survivors = torch.gather(
+            h, 1, coarse_idx.unsqueeze(-1).expand(-1, -1, H)
+        )  # [B, k_coarse, H]
 
         # Stage 2: Fine selection -> top k from survivors
-        logits_fine = self.fine_mlp(h_survivors).squeeze(-1)                 # [B, k_coarse]
+        logits_fine = self.fine_mlp(h_survivors).squeeze(-1)  # [B, k_coarse]
 
         if self.training:
             u2 = torch.rand_like(logits_fine).clamp(1e-6, 1 - 1e-6)
@@ -540,9 +549,9 @@ class HierarchicalSelector(nn.Module):
 
         # M_soft: product of coarse and fine probabilities at the k selected
         # positions gives joint gradient flow through both selector stages.
-        coarse_at_selected = M_coarse_soft.gather(1, top_k_indices)       # [B, k]
-        fine_at_selected = M_fine_soft.gather(1, fine_local_idx)           # [B, k]
-        combined_probs = coarse_at_selected * fine_at_selected             # [B, k]
+        coarse_at_selected = M_coarse_soft.gather(1, top_k_indices)  # [B, k]
+        fine_at_selected = M_fine_soft.gather(1, fine_local_idx)  # [B, k]
+        combined_probs = coarse_at_selected * fine_at_selected  # [B, k]
         M_soft = torch.zeros(B, N, device=h.device)
         M_soft.scatter_(1, top_k_indices, combined_probs)
 
@@ -557,6 +566,7 @@ class HierarchicalSelector(nn.Module):
 # ---------------------------------------------------------------------------
 # Main Architecture: Select-then-Analyze (STA)
 # ---------------------------------------------------------------------------
+
 
 class SelectThenAnalyze(nn.Module):
     """
@@ -601,7 +611,9 @@ class SelectThenAnalyze(nn.Module):
             self.selector = HierarchicalSelector(hidden_dim, gib_temperature)
         else:
             self.selector = STESelector(hidden_dim, gib_temperature, cond_dim=cond_dim)
-        self.deep_temporal = get_temporal_encoder(temporal_encoder, num_features, hidden_dim, temporal_kernel)
+        self.deep_temporal = get_temporal_encoder(
+            temporal_encoder, num_features, hidden_dim, temporal_kernel
+        )
         self.deep_spatial = DeepSpatialBlock(hidden_dim)
         self.scorer = SubgraphScorer(hidden_dim)
         self._k_override = None
@@ -610,7 +622,12 @@ class SelectThenAnalyze(nn.Module):
 
         logger.info(
             "SelectThenAnalyze: N=%d, k=%d, features=%d, hidden=%d, temporal=%s, selector=%s",
-            num_nodes, k, num_features, hidden_dim, temporal_encoder, selector_type,
+            num_nodes,
+            k,
+            num_features,
+            hidden_dim,
+            temporal_encoder,
+            selector_type,
         )
 
     # -- helpers --
@@ -620,9 +637,7 @@ class SelectThenAnalyze(nn.Module):
             return edge_index
         device = edge_index.device
         offsets = torch.arange(B, device=device) * self.num_nodes
-        return (
-            edge_index.unsqueeze(0).expand(B, -1, -1) + offsets.view(-1, 1, 1)
-        ).reshape(2, -1)
+        return (edge_index.unsqueeze(0).expand(B, -1, -1) + offsets.view(-1, 1, 1)).reshape(2, -1)
 
     # -- forward --
 
@@ -638,8 +653,8 @@ class SelectThenAnalyze(nn.Module):
 
         # ---- Stage 1: Light encoder (zero-hop, no GCN) ----
         x_flat = x.view(B * N, F_, W)
-        h_light = self.light_encoder(x_flat)                                 # [B*N, H]
-        h_light_batched = h_light.view(B, N, -1)                            # [B, N, H]
+        h_light = self.light_encoder(x_flat)  # [B*N, H]
+        h_light_batched = h_light.view(B, N, -1)  # [B, N, H]
 
         # ---- Stage 2: STE selection ----
         selector_kwargs = {} if cond is None else {"cond": cond}
@@ -653,23 +668,26 @@ class SelectThenAnalyze(nn.Module):
             x_masked = x * M_ste.unsqueeze(-1).unsqueeze(-1)
 
         x_sub, sub_ei = extract_subgraph_vectorized(
-            x_masked, edge_index, top_k_indices, self.num_nodes,
-        )                                                                    # [B*k, F, W], [2, E_sub]
+            x_masked,
+            edge_index,
+            top_k_indices,
+            self.num_nodes,
+        )  # [B*k, F, W], [2, E_sub]
 
         # ---- Stage 4: Deep STGCN on subgraph (O(k^2)) ----
-        h_deep = self.deep_temporal(x_sub)                                   # [B*k, H]
-        h_deep = self.deep_spatial(h_deep, sub_ei)                           # [B*k, H]
-        h_deep_batched = h_deep.view(B, k, -1)                              # [B, k, H]
+        h_deep = self.deep_temporal(x_sub)  # [B*k, H]
+        h_deep = self.deep_spatial(h_deep, sub_ei)  # [B*k, H]
+        h_deep_batched = h_deep.view(B, k, -1)  # [B, k, H]
 
         # ---- Stage 5: Score with residual connection ----
-        scores_sub = self.scorer(h_deep_batched)                             # [B, k]
+        scores_sub = self.scorer(h_deep_batched)  # [B, k]
 
         # Blend scorer output with selector logits on top-k nodes
         alpha = torch.sigmoid(self.residual_alpha)
-        sel_on_topk = torch.gather(selector_logits, 1, top_k_indices)       # [B, k]
+        sel_on_topk = torch.gather(selector_logits, 1, top_k_indices)  # [B, k]
         blended = (1.0 - alpha) * scores_sub + alpha * sel_on_topk
 
-        logits_full = torch.full((B, N), float('-inf'), device=device)
+        logits_full = torch.full((B, N), float("-inf"), device=device)
         logits_full.scatter_(1, top_k_indices, blended)
 
         return logits_full, M_soft, top_k_indices, selector_logits

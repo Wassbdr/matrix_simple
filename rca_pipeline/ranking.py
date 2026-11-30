@@ -29,14 +29,20 @@ class Candidate:
 class Ranker:
     def __init__(self, bundle: Path = DEFAULT_BUNDLE) -> None:
         with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", message="TypedStorage is deprecated.*", module=r"torch\._utils")
+            warnings.filterwarnings(
+                "ignore", message="TypedStorage is deprecated.*", module=r"torch\._utils"
+            )
             state = torch.load(bundle, map_location="cpu", weights_only=True)
         model = SelectThenAnalyze(
-            num_features=len(METRICS), hidden_dim=state["hidden_dim"], k=state["k"],
+            num_features=len(METRICS),
+            hidden_dim=state["hidden_dim"],
+            k=state["k"],
         )
         model.load_state_dict(state["state"])
         model.eval()
-        self._fitted = FittedSTA(model, torch.empty((2, 0), dtype=torch.long), state["mean"], state["scale"])
+        self._fitted = FittedSTA(
+            model, torch.empty((2, 0), dtype=torch.long), state["mean"], state["scale"]
+        )
         self._lock = Lock()
         self.version: str = state["version"]
         self.rows: int = state["rows"]
@@ -58,12 +64,17 @@ class Ranker:
             raise ValueError("Supply finite timestamps in the same units as inject_time.")
         window = observation_window(numeric, inject_time, self.rows)
         if not candidates(window):
-            raise ValueError("Add at least one metric column named service_metric, such as checkout_cpu.")
+            raise ValueError(
+                "Add at least one metric column named service_metric, such as checkout_cpu."
+            )
         sample = prepare(Case(Path("."), "", "", "", ""), window, inject_time, "prior")
         with self._lock:
             logits, _ = incident_logits(self._fitted, sample)
         indices = logits.argsort(descending=True, stable=True)[:top_k].tolist()
-        return [Candidate(sample.names[i], float(logits[i]), place) for place, i in enumerate(indices, 1)]
+        return [
+            Candidate(sample.names[i], float(logits[i]), place)
+            for place, i in enumerate(indices, 1)
+        ]
 
 
 @lru_cache(maxsize=1)
@@ -72,8 +83,10 @@ def _default_ranker() -> Ranker:
 
 
 def rank(
-    source: str | Path | pd.DataFrame, *,
-    inject_time: int | None = None, top_k: int = 3,
+    source: str | Path | pd.DataFrame,
+    *,
+    inject_time: int | None = None,
+    top_k: int = 3,
 ) -> list[Candidate]:
     """Rank services from a case directory, metrics file, or DataFrame.
 
@@ -86,8 +99,14 @@ def rank(
     else:
         path = Path(source)
         if path.is_dir():
-            path = next((path / name for name in ("metrics.parquet", "metrics.json", "data.csv", "metrics.csv")
-                         if (path / name).is_file()), path / "metrics.json")
+            path = next(
+                (
+                    path / name
+                    for name in ("metrics.parquet", "metrics.json", "data.csv", "metrics.csv")
+                    if (path / name).is_file()
+                ),
+                path / "metrics.json",
+            )
         if not path.is_file():
             raise ValueError(f"No metrics at {path}. Pass a case directory, metrics.json, or CSV.")
         if inject_time is None:
@@ -96,8 +115,12 @@ def rank(
                 try:
                     inject_time = int(sidecar.read_text().split()[0])
                 except (IndexError, ValueError) as exc:
-                    raise ValueError(f"Write an integer timestamp to {sidecar} or set inject_time.") from exc
+                    raise ValueError(
+                        f"Write an integer timestamp to {sidecar} or set inject_time."
+                    ) from exc
         frame = read_metrics(path)
     if inject_time is None:
-        raise ValueError("Set inject_time to the incident start time, in the same units as the time column.")
+        raise ValueError(
+            "Set inject_time to the incident start time, in the same units as the time column."
+        )
     return _default_ranker().rank(frame, inject_time=inject_time, top_k=top_k)

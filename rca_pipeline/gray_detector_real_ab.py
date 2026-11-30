@@ -50,11 +50,11 @@ logger = logging.getLogger(__name__)
 
 
 SCENARIO_FOR_RC = {
-    "catalogue":     ("stress-cpu-catalogue",                       "hard"),
-    "carts":         ("stress-mem-carts",                           "hard"),
-    "orders-db":     ("network-delay-orders-to-orders-db",          "cascade"),
-    "catalogue-db":  ("network-loss-catalogue-to-catalogue-db",     "gray"),
-    "user":          ("pod-kill-user",                              "hard"),
+    "catalogue": ("stress-cpu-catalogue", "hard"),
+    "carts": ("stress-mem-carts", "hard"),
+    "orders-db": ("network-delay-orders-to-orders-db", "cascade"),
+    "catalogue-db": ("network-loss-catalogue-to-catalogue-db", "gray"),
+    "user": ("pod-kill-user", "hard"),
 }
 
 
@@ -90,12 +90,14 @@ def detector_boost_for_test(test_data, name_to_idx, node_names, boost: float):
             memory_idx=1,
             cpu_idx=0,
         )
-        out.append({
-            "rc_name": d.root_cause[0],
-            "triggered": gray.is_gray,
-            "mechanism": gray.mechanism,
-            "affected_nodes": [n for n in gray.affected_nodes if 0 <= n < len(node_names)],
-        })
+        out.append(
+            {
+                "rc_name": d.root_cause[0],
+                "triggered": gray.is_gray,
+                "mechanism": gray.mechanism,
+                "affected_nodes": [n for n in gray.affected_nodes if 0 <= n < len(node_names)],
+            }
+        )
     return out
 
 
@@ -116,12 +118,14 @@ def evaluate_ab(y_true, y_logits, detector_records, boost: float) -> Dict[str, L
                     boosted[n] += boost
         top1_a = int(np.argmax(merged)) == rc_idx
         top1_b = int(np.argmax(boosted)) == rc_idx
-        by_rc[det["rc_name"]].append({
-            "top1_a": top1_a,
-            "top1_b": top1_b,
-            "detector_triggered": bool(det["triggered"]),
-            "detector_mechanism": det["mechanism"],
-        })
+        by_rc[det["rc_name"]].append(
+            {
+                "top1_a": top1_a,
+                "top1_b": top1_b,
+                "detector_triggered": bool(det["triggered"]),
+                "detector_mechanism": det["mechanism"],
+            }
+        )
     return by_rc
 
 
@@ -135,16 +139,18 @@ def aggregate(by_rc: Dict[str, List[dict]]) -> dict:
         avg1_b = sum(r["top1_b"] for r in recs) / n
         trig = sum(r["detector_triggered"] for r in recs) / n
         scenario, ftype = SCENARIO_FOR_RC.get(rc, ("unknown", "unknown"))
-        rows.append({
-            "root_cause": rc,
-            "scenario": scenario,
-            "failure_type": ftype,
-            "n_windows": n,
-            "avg1_baseline": avg1_a,
-            "avg1_boosted": avg1_b,
-            "uplift": avg1_b - avg1_a,
-            "detector_trigger_rate": trig,
-        })
+        rows.append(
+            {
+                "root_cause": rc,
+                "scenario": scenario,
+                "failure_type": ftype,
+                "n_windows": n,
+                "avg1_baseline": avg1_a,
+                "avg1_boosted": avg1_b,
+                "uplift": avg1_b - avg1_a,
+                "detector_trigger_rate": trig,
+            }
+        )
     return rows
 
 
@@ -153,8 +159,9 @@ def main():
     parser.add_argument("--dataset-dir", default="datasets/sockshop_runs")
     parser.add_argument("--topology", default="sock_shop")
     parser.add_argument("--window-size", type=int, default=12)
-    parser.add_argument("--seeds", default="42,123,7",
-                        help="Comma-separated seeds for repeated runs.")
+    parser.add_argument(
+        "--seeds", default="42,123,7", help="Comma-separated seeds for repeated runs."
+    )
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--boost", type=float, default=3.0)
     parser.add_argument("--output-json", required=True)
@@ -182,8 +189,14 @@ def main():
         # Train using benchmark_real's full STA training (with contrastive
         # warmup disabled, matching the publication-grade real-data protocol).
         result = train_and_eval_sta(
-            train, test, node_names, edge_index, device,
-            hidden_dim=32, epochs=args.epochs, seed=seed,
+            train,
+            test,
+            node_names,
+            edge_index,
+            device,
+            hidden_dim=32,
+            epochs=args.epochs,
+            seed=seed,
             contrastive_warmup=0,
         )
         if result is None:
@@ -205,19 +218,25 @@ def main():
         avg1_a_vals = [p["avg1_baseline"] for p in per_seed]
         avg1_b_vals = [p["avg1_boosted"] for p in per_seed]
         trig_vals = [p["detector_trigger_rate"] for p in per_seed]
-        per_rc_summary.append({
-            "root_cause": rc,
-            "scenario": per_seed[0]["scenario"],
-            "failure_type": per_seed[0]["failure_type"],
-            "n_seeds": len(per_seed),
-            "n_windows_total": sum(p["n_windows"] for p in per_seed),
-            "avg1_baseline_mean": float(np.mean(avg1_a_vals)),
-            "avg1_baseline_std": float(np.std(avg1_a_vals, ddof=1)) if len(avg1_a_vals) > 1 else 0.0,
-            "avg1_boosted_mean": float(np.mean(avg1_b_vals)),
-            "avg1_boosted_std": float(np.std(avg1_b_vals, ddof=1)) if len(avg1_b_vals) > 1 else 0.0,
-            "uplift_mean": float(np.mean(avg1_b_vals) - np.mean(avg1_a_vals)),
-            "detector_trigger_rate_mean": float(np.mean(trig_vals)),
-        })
+        per_rc_summary.append(
+            {
+                "root_cause": rc,
+                "scenario": per_seed[0]["scenario"],
+                "failure_type": per_seed[0]["failure_type"],
+                "n_seeds": len(per_seed),
+                "n_windows_total": sum(p["n_windows"] for p in per_seed),
+                "avg1_baseline_mean": float(np.mean(avg1_a_vals)),
+                "avg1_baseline_std": float(np.std(avg1_a_vals, ddof=1))
+                if len(avg1_a_vals) > 1
+                else 0.0,
+                "avg1_boosted_mean": float(np.mean(avg1_b_vals)),
+                "avg1_boosted_std": float(np.std(avg1_b_vals, ddof=1))
+                if len(avg1_b_vals) > 1
+                else 0.0,
+                "uplift_mean": float(np.mean(avg1_b_vals) - np.mean(avg1_a_vals)),
+                "detector_trigger_rate_mean": float(np.mean(trig_vals)),
+            }
+        )
 
     out = {
         "config": {
@@ -243,10 +262,12 @@ def main():
     print(header)
     print("-" * len(header))
     for r in per_rc_summary:
-        print(f"{r['scenario']:<45} {r['failure_type']:<8} "
-              f"{r['avg1_baseline_mean']:.3f} +/- {r['avg1_baseline_std']:.3f}  "
-              f"{r['avg1_boosted_mean']:.3f} +/- {r['avg1_boosted_std']:.3f}  "
-              f"{r['uplift_mean']:>+8.3f} {r['detector_trigger_rate_mean']:>8.3f}")
+        print(
+            f"{r['scenario']:<45} {r['failure_type']:<8} "
+            f"{r['avg1_baseline_mean']:.3f} +/- {r['avg1_baseline_std']:.3f}  "
+            f"{r['avg1_boosted_mean']:.3f} +/- {r['avg1_boosted_std']:.3f}  "
+            f"{r['uplift_mean']:>+8.3f} {r['detector_trigger_rate_mean']:>8.3f}"
+        )
 
 
 if __name__ == "__main__":

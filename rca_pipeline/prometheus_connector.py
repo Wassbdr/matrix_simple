@@ -50,7 +50,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 # Standard metric names (also the dimension order in output array)
-METRIC_NAMES = ["cpu_usage", "memory_bytes", "network_rx", "network_tx", "latency_p99", "error_rate"]
+METRIC_NAMES = [
+    "cpu_usage",
+    "memory_bytes",
+    "network_rx",
+    "network_tx",
+    "latency_p99",
+    "error_rate",
+]
 N_METRICS = len(METRIC_NAMES)
 
 
@@ -58,37 +65,36 @@ N_METRICS = len(METRIC_NAMES)
 # PromQL query templates
 # ---------------------------------------------------------------------------
 
+
 def _build_queries(namespace: str) -> Dict[str, str]:
     """Build the 6 PromQL queries for standard Kubernetes pod metrics."""
     ns = namespace
     return {
         "cpu_usage": (
-            f'sum(rate(container_cpu_usage_seconds_total{{'
+            f"sum(rate(container_cpu_usage_seconds_total{{"
             f'namespace="{ns}",container!="",container!="POD"}}[1m])) by (pod)'
         ),
         "memory_bytes": (
-            f'sum(container_memory_working_set_bytes{{'
+            f"sum(container_memory_working_set_bytes{{"
             f'namespace="{ns}",container!="",container!="POD"}}) by (pod)'
         ),
         "network_rx": (
-            f'sum(rate(container_network_receive_bytes_total{{'
-            f'namespace="{ns}"}}[1m])) by (pod)'
+            f'sum(rate(container_network_receive_bytes_total{{namespace="{ns}"}}[1m])) by (pod)'
         ),
         "network_tx": (
-            f'sum(rate(container_network_transmit_bytes_total{{'
-            f'namespace="{ns}"}}[1m])) by (pod)'
+            f'sum(rate(container_network_transmit_bytes_total{{namespace="{ns}"}}[1m])) by (pod)'
         ),
         "latency_p99": (
             # Falls back to 0 if Istio/Linkerd not deployed
-            f'histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{{'
+            f"histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{{"
             f'namespace="{ns}",reporter="destination"}}[1m])) by (destination_workload, le)) or '
-            f'vector(0)'
+            f"vector(0)"
         ),
         "error_rate": (
-            f'sum(rate(istio_requests_total{{'
+            f"sum(rate(istio_requests_total{{"
             f'namespace="{ns}",reporter="destination",response_code!~"2.."}}[1m])) by (destination_workload)'
             f' / sum(rate(istio_requests_total{{namespace="{ns}",reporter="destination"}}[1m])) by (destination_workload)'
-            f' or vector(0)'
+            f" or vector(0)"
         ),
     }
 
@@ -96,6 +102,7 @@ def _build_queries(namespace: str) -> Dict[str, str]:
 # ---------------------------------------------------------------------------
 # Connector
 # ---------------------------------------------------------------------------
+
 
 class PrometheusConnector:
     """
@@ -128,12 +135,12 @@ class PrometheusConnector:
 
         logger.info(
             "PrometheusConnector: url=%s, namespace=%s, step=%s",
-            self.url, self.namespace, self.step,
+            self.url,
+            self.namespace,
+            self.step,
         )
 
-    def _query_range(
-        self, query: str, start: float, end: float
-    ) -> List[Dict[str, Any]]:
+    def _query_range(self, query: str, start: float, end: float) -> List[Dict[str, Any]]:
         """Execute a PromQL query_range request."""
         endpoint = f"{self.url}/api/v1/query_range"
         params = {
@@ -162,7 +169,8 @@ class PrometheusConnector:
         result = self._query_range(
             f'group(container_cpu_usage_seconds_total{{namespace="{self.namespace}",'
             f'container!="",container!="POD"}}) by (pod)',
-            start, end,
+            start,
+            end,
         )
         pods = sorted({r["metric"].get("pod", "unknown") for r in result if "pod" in r["metric"]})
         if self.pod_allowlist:
@@ -188,17 +196,20 @@ class PrometheusConnector:
             - NaN / Inf values (replaced with 0.0)
             - Series longer than window_size (truncated to last window_size)
         """
-        arr = np.array([
-            float(v) if not (math.isnan(float(v)) or math.isinf(float(v))) else 0.0
-            for _, v in values
-        ], dtype=np.float32)
+        arr = np.array(
+            [
+                float(v) if not (math.isnan(float(v)) or math.isinf(float(v))) else 0.0
+                for _, v in values
+            ],
+            dtype=np.float32,
+        )
 
         if len(arr) >= window_size:
             return arr[-window_size:]
         else:
             # Zero-pad at the front
             padded = np.zeros(window_size, dtype=np.float32)
-            padded[-len(arr):] = arr
+            padded[-len(arr) :] = arr
             return padded
 
     def fetch_window(
@@ -270,7 +281,10 @@ class PrometheusConnector:
 
         logger.info(
             "Fetched window: shape=%s, pods=%d, range=[%.0f, %.0f]",
-            X.shape, n_services, start, end,
+            X.shape,
+            n_services,
+            start,
+            end,
         )
         return X, pod_names
 
@@ -291,9 +305,7 @@ class PrometheusConnector:
         start = end - window_seconds
         return self.fetch_window(start, end, window_size=window_size, pod_names=pod_names)
 
-    def to_graph_builder_format(
-        self, X: np.ndarray
-    ) -> torch.Tensor:
+    def to_graph_builder_format(self, X: np.ndarray) -> torch.Tensor:
         """
         Convert the numpy array to the PyTorch format expected by SelectThenAnalyze:
         [N, F, W] (nodes × features × time).
@@ -306,6 +318,7 @@ class PrometheusConnector:
             torch.Tensor of shape [N, F, W]
         """
         import torch
+
         # X is [W, N, F] -> permute to [N, F, W]
         return torch.from_numpy(X).permute(1, 2, 0)  # [N, F, W]
 

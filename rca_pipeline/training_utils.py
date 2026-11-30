@@ -23,9 +23,10 @@ class EarlyStopping:
     Patience-based early stopping monitored on MRR (higher=better).
     Minimum recommended patience: 75 epochs (validated for N>=50).
     """
+
     def __init__(self, patience: int = 75):
         self.patience = patience
-        self.best_mrr = -float('inf')
+        self.best_mrr = -float("inf")
         self.counter = 0
         self.best_state: Optional[Dict] = None
 
@@ -64,9 +65,7 @@ def get_scheduler(
         T_mult: restart multiplier for warm_restarts
     """
     if name == "cosine":
-        return optim.lr_scheduler.CosineAnnealingLR(
-            optimizer, T_max=total_epochs, eta_min=eta_min
-        )
+        return optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=total_epochs, eta_min=eta_min)
     elif name == "warm_restarts":
         return optim.lr_scheduler.CosineAnnealingWarmRestarts(
             optimizer, T_0=T_0, T_mult=T_mult, eta_min=eta_min
@@ -135,21 +134,28 @@ class TwoPhaseTrainer:
             perm_n = torch.randperm(n_n, device=self.device)
 
             for start in range(0, min(n_h, n_n), batch_size):
-                idx_h = perm_h[start:start + batch_size]
-                idx_n = perm_n[start:start + batch_size]
+                idx_h = perm_h[start : start + batch_size]
+                idx_n = perm_n[start : start + batch_size]
                 B_h, B_n = idx_h.size(0), idx_n.size(0)
 
                 optimizer.zero_grad()
 
                 _, M_a, _, _ = self.model(x_anchor[idx_h], edge_index)
-                x_pos_aug = augment_positive(x_positive[idx_h], noise_sigma=0.05,
-                                             jitter_shift=1, feature_mask_ratio=0.1)
+                x_pos_aug = augment_positive(
+                    x_positive[idx_h], noise_sigma=0.05, jitter_shift=1, feature_mask_ratio=0.1
+                )
                 _, M_p, _, _ = self.model(x_pos_aug, edge_index)
                 _, M_n, _, _ = self.model(x_negative[idx_n], edge_index)
 
-                h_a = self.model.light_encoder(x_anchor[idx_h].view(B_h * num_nodes, num_features, -1)).view(B_h, num_nodes, -1)
-                h_p = self.model.light_encoder(x_pos_aug.view(B_h * num_nodes, num_features, -1)).view(B_h, num_nodes, -1)
-                h_n = self.model.light_encoder(x_negative[idx_n].view(B_n * num_nodes, num_features, -1)).view(B_n, num_nodes, -1)
+                h_a = self.model.light_encoder(
+                    x_anchor[idx_h].view(B_h * num_nodes, num_features, -1)
+                ).view(B_h, num_nodes, -1)
+                h_p = self.model.light_encoder(
+                    x_pos_aug.view(B_h * num_nodes, num_features, -1)
+                ).view(B_h, num_nodes, -1)
+                h_n = self.model.light_encoder(
+                    x_negative[idx_n].view(B_n * num_nodes, num_features, -1)
+                ).view(B_n, num_nodes, -1)
 
                 z_a = (h_a * M_a.unsqueeze(-1)).sum(1) / (M_a.sum(1, keepdim=True) + 1e-8)
                 z_p = (h_p * M_p.unsqueeze(-1)).sum(1) / (M_p.sum(1, keepdim=True) + 1e-8)
@@ -207,7 +213,7 @@ class TwoPhaseTrainer:
 
             perm = torch.randperm(x_train.size(0), device=self.device)
             for start in range(0, x_train.size(0), batch_size):
-                idx = perm[start:start + batch_size]
+                idx = perm[start : start + batch_size]
                 x_b, y_b = x_train[idx], y_train[idx]
                 optimizer.zero_grad()
 
@@ -215,7 +221,11 @@ class TwoPhaseTrainer:
 
                 loss_sel = F.cross_entropy(sel_logits, y_b)
                 in_topk = (top_k == y_b.unsqueeze(1)).any(dim=1)
-                loss_scorer = F.cross_entropy(logits_full[in_topk], y_b[in_topk]) if in_topk.any() else torch.tensor(0.0, device=self.device)
+                loss_scorer = (
+                    F.cross_entropy(logits_full[in_topk], y_b[in_topk])
+                    if in_topk.any()
+                    else torch.tensor(0.0, device=self.device)
+                )
                 l_gib = variational_gib_loss(M_soft, k_target / N)
 
                 loss = loss_sel + loss_scorer + 0.1 * l_gib

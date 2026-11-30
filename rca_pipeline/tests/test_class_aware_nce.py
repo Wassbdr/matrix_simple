@@ -8,8 +8,10 @@ from rca_pipeline.losses import class_aware_info_nce_loss, info_nce_loss
 def _clustered_embeddings(n_per_class=4, dim=8, noise=0.05, seed=0):
     """Two well-separated classes; same-class members are near-duplicates."""
     g = torch.Generator().manual_seed(seed)
-    c0 = torch.zeros(dim); c0[0] = 1.0
-    c1 = torch.zeros(dim); c1[1] = 1.0
+    c0 = torch.zeros(dim)
+    c0[0] = 1.0
+    c1 = torch.zeros(dim)
+    c1[1] = 1.0
     z, y = [], []
     for label, center in ((0, c0), (1, c1)):
         for _ in range(n_per_class):

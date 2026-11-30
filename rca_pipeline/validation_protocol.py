@@ -102,7 +102,9 @@ def main() -> None:
     datasets = ["trainticket", "online-boutique", "sockshop"]
     preset_name = os.environ.get("RCA_VAL_PRESET", "smoke").lower()
     if preset_name not in PRESETS:
-        raise ValueError(f"Unknown RCA_VAL_PRESET='{preset_name}'. Choose from: {list(PRESETS.keys())}")
+        raise ValueError(
+            f"Unknown RCA_VAL_PRESET='{preset_name}'. Choose from: {list(PRESETS.keys())}"
+        )
     preset = PRESETS[preset_name]
 
     # Explicit env overrides remain available.
@@ -125,7 +127,9 @@ def main() -> None:
             out_json = OUT_DIR / f"{ds}__{cfg.name}.json"
             if ds == "sockshop" and cfg.name in MM_RUN_NAMES:
                 stub = _build_mm_skipped_stub(ds)
-                out_json.write_text(json.dumps(stub, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                out_json.write_text(
+                    json.dumps(stub, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+                )
                 print(
                     f"\n=== SKIP {ds} :: {cfg.name} "
                     f"(MM not in scope for sockshop; stub written to {out_json.name}) ==="
@@ -171,10 +175,12 @@ def main() -> None:
             r = results[ds].get(cfg.name, {})
             sta = r.get("STA")
             gat = r.get("GATv2")
+
             def fmt(x):
                 if x is None:
                     return "n/a"
                 return f"{x[0]:.3f}/{x[1]:.3f}/{x[2]:.3f}"
+
             print(f"  {cfg.name:14s}  STA={fmt(sta):18s}  GATv2={fmt(gat):18s}")
 
 

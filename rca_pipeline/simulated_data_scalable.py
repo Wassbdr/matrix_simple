@@ -58,6 +58,7 @@ N_TRACE_FEATURES = 6
 # Topology generation
 # ---------------------------------------------------------------------------
 
+
 def generate_ba_topology(
     num_nodes: int,
     m: int = 3,
@@ -109,9 +110,9 @@ def generate_ba_topology(
     directed_edges = []
     for u, v in G_undirected.edges():
         if centrality[u] >= centrality[v]:
-            directed_edges.append((v, u))       # v depends on u
+            directed_edges.append((v, u))  # v depends on u
         else:
-            directed_edges.append((u, v))       # u depends on v
+            directed_edges.append((u, v))  # u depends on v
     G_directed.add_edges_from(directed_edges)
 
     # Step 4: bidirectional edge_index for GCN (message passing both ways)
@@ -135,7 +136,10 @@ def generate_ba_topology(
 
     logger.info(
         "Topology: N=%d, E=%d (directed), m=%d, avg_degree=%.1f",
-        N, len(directed_edges), m, 2 * len(directed_edges) / N,
+        N,
+        len(directed_edges),
+        m,
+        2 * len(directed_edges) / N,
     )
 
     return node_names, edge_index, P, G_directed
@@ -174,6 +178,7 @@ def topology_from_service_graph(
 # Multimodal data generation: logs and traces
 # ---------------------------------------------------------------------------
 
+
 def generate_log_features(
     rng: np.random.RandomState,
     N: int,
@@ -201,9 +206,9 @@ def generate_log_features(
     # Baseline: low noise for all nodes
     logs[:, 0] = rng.uniform(0.0, 0.02, N)  # error_freq
     logs[:, 1] = rng.uniform(0.0, 0.05, N)  # warn_freq
-    logs[:, 2] = rng.uniform(0.5, 2.0, N)   # log_rate
+    logs[:, 2] = rng.uniform(0.5, 2.0, N)  # log_rate
     logs[:, 3] = rng.uniform(0.0, 0.05, N)  # error_burst
-    logs[:, 4] = rng.uniform(0.0, 0.1, N)   # unique_errors
+    logs[:, 4] = rng.uniform(0.0, 0.1, N)  # unique_errors
 
     if not is_anomaly:
         return logs
@@ -212,17 +217,17 @@ def generate_log_features(
     rc = root_cause_idx
     intensity = min(1.0, signal_strength / 5.0)
 
-    logs[rc, 0] = 0.3 + rng.uniform(0.0, 0.4) * intensity   # error_freq
-    logs[rc, 1] = 0.2 + rng.uniform(0.0, 0.3) * intensity   # warn_freq
-    logs[rc, 2] = 3.0 + rng.uniform(0.0, 5.0) * intensity   # log_rate spike
-    logs[rc, 3] = 0.3 + rng.uniform(0.0, 0.5) * intensity   # error_burst
-    logs[rc, 4] = 0.4 + rng.uniform(0.0, 0.4) * intensity   # unique_errors
+    logs[rc, 0] = 0.3 + rng.uniform(0.0, 0.4) * intensity  # error_freq
+    logs[rc, 1] = 0.2 + rng.uniform(0.0, 0.3) * intensity  # warn_freq
+    logs[rc, 2] = 3.0 + rng.uniform(0.0, 5.0) * intensity  # log_rate spike
+    logs[rc, 3] = 0.3 + rng.uniform(0.0, 0.5) * intensity  # error_burst
+    logs[rc, 4] = 0.4 + rng.uniform(0.0, 0.4) * intensity  # unique_errors
 
     # Failure-specific flags
     if failure_type == "gray":
         # Gray failures: subtle, no hard errors but warnings and timeouts
         logs[rc, 0] = 0.05 + rng.uniform(0.0, 0.1)  # low error_freq
-        logs[rc, 1] = 0.4 + rng.uniform(0.0, 0.3)   # high warn_freq
+        logs[rc, 1] = 0.4 + rng.uniform(0.0, 0.3)  # high warn_freq
         logs[rc, 7] = rng.choice([0.0, 1.0], p=[0.4, 0.6])  # timeout_flag
     elif failure_type == "hard":
         # Hard failures: OOM/restart signatures are dominant and mostly local.
@@ -232,8 +237,8 @@ def generate_log_features(
     else:
         # Cascade failures: noisy errors/warnings propagate with lower hard-crash indicators.
         logs[rc, 5] = rng.choice([0.0, 1.0], p=[0.85, 0.15])  # oom_flag
-        logs[rc, 6] = rng.choice([0.0, 1.0], p=[0.8, 0.2])    # restart_flag
-        logs[rc, 7] = rng.choice([0.0, 1.0], p=[0.5, 0.5])    # timeout_flag
+        logs[rc, 6] = rng.choice([0.0, 1.0], p=[0.8, 0.2])  # restart_flag
+        logs[rc, 7] = rng.choice([0.0, 1.0], p=[0.5, 0.5])  # timeout_flag
 
     # Cascade nodes: elevated warnings/errors but less than root cause
     for node in cascade_nodes:
@@ -274,12 +279,12 @@ def generate_trace_features(
     # Baseline: normal operation
     for node in range(N):
         depth = len(nx.ancestors(G, node)) if node in G else 0
-        traces[node, 0] = depth + rng.uniform(0.0, 1.0)      # call_depth
-        traces[node, 1] = rng.uniform(0.0, 0.02)             # error_span_ratio
-        traces[node, 2] = 10.0 + rng.uniform(0.0, 30.0)      # p99_span_ms (10-40ms normal)
-        traces[node, 3] = rng.uniform(0.0, 0.5)              # upstream_errors
-        traces[node, 4] = rng.uniform(0.0, 0.5)              # downstream_errors
-        traces[node, 5] = rng.uniform(0.0, 1.0)              # retry_count
+        traces[node, 0] = depth + rng.uniform(0.0, 1.0)  # call_depth
+        traces[node, 1] = rng.uniform(0.0, 0.02)  # error_span_ratio
+        traces[node, 2] = 10.0 + rng.uniform(0.0, 30.0)  # p99_span_ms (10-40ms normal)
+        traces[node, 3] = rng.uniform(0.0, 0.5)  # upstream_errors
+        traces[node, 4] = rng.uniform(0.0, 0.5)  # downstream_errors
+        traces[node, 5] = rng.uniform(0.0, 1.0)  # retry_count
 
     if not is_anomaly:
         return traces
@@ -288,9 +293,9 @@ def generate_trace_features(
     intensity = min(1.0, signal_strength / 5.0)
 
     # Root cause: high latency, errors, retries
-    traces[rc, 1] = 0.3 + rng.uniform(0.0, 0.5) * intensity   # error_span_ratio
+    traces[rc, 1] = 0.3 + rng.uniform(0.0, 0.5) * intensity  # error_span_ratio
     traces[rc, 2] = 100.0 + rng.uniform(0.0, 500.0) * intensity  # p99_span_ms spike
-    traces[rc, 5] = 3.0 + rng.uniform(0.0, 5.0) * intensity   # retry_count
+    traces[rc, 5] = 3.0 + rng.uniform(0.0, 5.0) * intensity  # retry_count
 
     if failure_type == "gray":
         # Gray failures: latency degradation without errors
@@ -298,9 +303,9 @@ def generate_trace_features(
         traces[rc, 2] = 80.0 + rng.uniform(0.0, 200.0)  # elevated but not extreme p99
     elif failure_type == "hard":
         # Hard failures: abrupt local collapse.
-        traces[rc, 1] = 0.5 + rng.uniform(0.0, 0.4)   # high error ratio
+        traces[rc, 1] = 0.5 + rng.uniform(0.0, 0.4)  # high error ratio
         traces[rc, 2] = 200.0 + rng.uniform(0.0, 700.0)  # very high p99
-        traces[rc, 5] = 4.0 + rng.uniform(0.0, 6.0)   # high retries
+        traces[rc, 5] = 4.0 + rng.uniform(0.0, 6.0)  # high retries
 
     # Cascade: propagate latency and errors
     for node in cascade_nodes:
@@ -324,6 +329,7 @@ def generate_trace_features(
 # ---------------------------------------------------------------------------
 # Dataset generation
 # ---------------------------------------------------------------------------
+
 
 def generate_scalable_dataset(
     num_nodes: int = 100,
@@ -453,7 +459,7 @@ def generate_scalable_dataset(
                 signal_strength + torch.randn(len(affected_feats)) * 0.3
             )
             for dt in range(1, window_size - t_start):
-                remaining = signal_strength * (decay ** dt)
+                remaining = signal_strength * (decay**dt)
                 if remaining < 0.05:
                     break
                 X[t_start + dt, root_cause_idx, affected_feats] += (
@@ -484,7 +490,9 @@ def generate_scalable_dataset(
                     active_idx = torch.nonzero(next_active > 0.1, as_tuple=False).squeeze(-1)
                     if active_idx.numel() > 0:
                         # Track cascade nodes for multimodal generation
-                        cascade_nodes.extend(active_idx.tolist() if active_idx.dim() > 0 else [active_idx.item()])
+                        cascade_nodes.extend(
+                            active_idx.tolist() if active_idx.dim() > 0 else [active_idx.item()]
+                        )
 
                         base = next_active[active_idx]
                         for feat in affected_feats:
@@ -513,9 +521,7 @@ def generate_scalable_dataset(
             for t in range(t_start, window_size):
                 frac = (t - t_start) / max(window_size - t_start, 1)
                 noise_scale = 0.1 + frac * 0.4
-                window_x[root_cause_idx, :, t] += (
-                    torch.randn(num_features) * noise_scale
-                )
+                window_x[root_cause_idx, :, t] += torch.randn(num_features) * noise_scale
 
         data = Data(x=window_x, edge_index=edge_index)
         data.failure_type = failure_type
@@ -529,12 +535,23 @@ def generate_scalable_dataset(
         # Generate multimodal data (logs and traces)
         if generate_multimodal:
             x_logs = generate_log_features(
-                rng, N, is_anomaly, root_cause_idx, failure_type,
-                cascade_nodes, signal_strength,
+                rng,
+                N,
+                is_anomaly,
+                root_cause_idx,
+                failure_type,
+                cascade_nodes,
+                signal_strength,
             )
             x_traces = generate_trace_features(
-                rng, N, G, is_anomaly, root_cause_idx, failure_type,
-                cascade_nodes, signal_strength,
+                rng,
+                N,
+                G,
+                is_anomaly,
+                root_cause_idx,
+                failure_type,
+                cascade_nodes,
+                signal_strength,
             )
             data.x_logs = torch.from_numpy(x_logs)
             data.x_traces = torch.from_numpy(x_traces)
@@ -545,11 +562,16 @@ def generate_scalable_dataset(
     anomalies = [d for d in dataset if d.y.item() == 1]
     healthy = [d for d in dataset if d.y.item() == 0]
     from collections import Counter
+
     rc_dist = Counter(d.root_cause[0] for d in anomalies)
     mm_str = " (multimodal: logs+traces)" if generate_multimodal else ""
     logger.info(
         "Dataset: %d total (%d anomalies, %d healthy), %d root-cause classes%s",
-        len(dataset), len(anomalies), len(healthy), len(rc_dist), mm_str,
+        len(dataset),
+        len(anomalies),
+        len(healthy),
+        len(rc_dist),
+        mm_str,
     )
 
     return dataset, node_names, edge_index
@@ -559,9 +581,11 @@ def generate_scalable_dataset(
 # Large-scale generation utilities (Phase 5: N=500, N=1000)
 # ---------------------------------------------------------------------------
 
+
 def get_peak_memory_mb() -> dict:
     """Get current peak CPU and GPU memory usage in MB."""
     import tracemalloc
+
     stats = {}
     if tracemalloc.is_tracing():
         _, peak = tracemalloc.get_traced_memory()
@@ -611,9 +635,14 @@ def generate_large_scale_datasets(
 
         t0 = time.time()
         dataset, node_names, edge_index = generate_scalable_dataset(
-            num_nodes=N, ba_m=ba_m, num_samples=num_samples,
-            window_size=window_size, num_features=num_features,
-            anomaly_ratio=anomaly_ratio, noise_level=0.1, seed=seed,
+            num_nodes=N,
+            ba_m=ba_m,
+            num_samples=num_samples,
+            window_size=window_size,
+            num_features=num_features,
+            anomaly_ratio=anomaly_ratio,
+            noise_level=0.1,
+            seed=seed,
         )
         elapsed = time.time() - t0
         memory = get_peak_memory_mb()
@@ -623,15 +652,16 @@ def generate_large_scale_datasets(
         torch.save({"dataset": dataset, "node_names": node_names}, output_path)
 
         from collections import Counter
+
         anomalies = [d for d in dataset if d.y.item() == 1]
         rc_dist = Counter(d.root_cause[0] for d in anomalies)
 
         cpu_str = f"{memory['cpu_peak_mb']:.1f} MB" if memory.get("cpu_peak_mb") else "N/A"
         gpu_str = f"{memory['gpu_peak_mb']:.1f} MB" if memory.get("gpu_peak_mb") else "N/A (CPU)"
 
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(f"N={N} LARGE-SCALE DATASET SUMMARY")
-        print(f"{'='*60}")
+        print(f"{'=' * 60}")
         print(f"  Samples:       {len(dataset)}")
         print(f"  Anomalies:     {len(anomalies)}")
         print(f"  RC classes:    {len(rc_dist)}")
@@ -663,18 +693,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate scalable simulated RCA dataset")
     parser.add_argument("--num-nodes", type=int, default=100, help="N (any positive int)")
     parser.add_argument("--ba-m", type=int, default=3, help="BA attachment param")
-    parser.add_argument("--num-samples", type=int, default=5000,
-                        help="Total windows (ignored in large-scale mode)")
+    parser.add_argument(
+        "--num-samples", type=int, default=5000, help="Total windows (ignored in large-scale mode)"
+    )
     parser.add_argument("--window-size", type=int, default=12)
     parser.add_argument("--anomaly-ratio", type=float, default=0.4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=str, default=None, help="Output .pt path")
     parser.add_argument(
-        "--mode", type=str, default="standard", choices=["standard", "large-scale"],
+        "--mode",
+        type=str,
+        default="standard",
+        choices=["standard", "large-scale"],
         help="standard: single dataset. large-scale: N=500 and N=1000 with memory profiling.",
     )
-    parser.add_argument("--output-dir", type=str, default=".",
-                        help="Output directory (large-scale mode)")
+    parser.add_argument(
+        "--output-dir", type=str, default=".", help="Output directory (large-scale mode)"
+    )
     args = parser.parse_args()
 
     if args.mode == "large-scale":
@@ -694,8 +729,7 @@ if __name__ == "__main__":
             cpu_str = f"{cpu_mb:.0f} MB" if cpu_mb else "N/A"
             gpu_str = f"{gpu_mb:.0f} MB" if gpu_mb else "N/A"
             print(
-                f"  N={N:5d}: CPU={cpu_str:>10s}  GPU={gpu_str:>10s}  "
-                f"time={info['elapsed_s']:.1f}s"
+                f"  N={N:5d}: CPU={cpu_str:>10s}  GPU={gpu_str:>10s}  time={info['elapsed_s']:.1f}s"
             )
     else:
         if args.output is None:
@@ -713,14 +747,14 @@ if __name__ == "__main__":
         torch.save({"dataset": dataset, "node_names": node_names}, args.output)
 
         print(f"Saved {len(dataset)} samples to {args.output}")
-        print(f"Topology: N={args.num_nodes}, E={edge_index.size(1)//2} directed edges")
+        print(f"Topology: N={args.num_nodes}, E={edge_index.size(1) // 2} directed edges")
         print(f"Window shape: {dataset[0].x.shape}")
 
         from collections import Counter
+
         anomalies = [d for d in dataset if d.y.item() == 1]
         rc_dist = Counter(d.root_cause[0] for d in anomalies)
         print(f"Root cause classes: {len(rc_dist)}")
         top5 = rc_dist.most_common(5)
         for name, count in top5:
             print(f"  {name}: {count}")
-

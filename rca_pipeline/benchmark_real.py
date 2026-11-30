@@ -168,7 +168,9 @@ def _mm_coverage(data_list: List) -> Dict[str, float]:
     }
 
 
-def _compute_mm_dataset_status(args, requested_seeds: List[int], skipped_seeds: List[int], executed_seeds: int) -> Dict[str, object]:
+def _compute_mm_dataset_status(
+    args, requested_seeds: List[int], skipped_seeds: List[int], executed_seeds: int
+) -> Dict[str, object]:
     if not bool(args.use_mm):
         return {
             "status": "not_applicable",
@@ -259,14 +261,18 @@ def _class_counts(data: List, name_to_idx: Dict[str, int]) -> Dict[str, int]:
     return out
 
 
-def _warn_split_quality(train_data: List, test_data: List, name_to_idx: Dict[str, int], seed: int) -> None:
+def _warn_split_quality(
+    train_data: List, test_data: List, name_to_idx: Dict[str, int], seed: int
+) -> None:
     train_counts = _class_counts(train_data, name_to_idx)
     test_counts = _class_counts(test_data, name_to_idx)
     all_rc = sorted(set(train_counts) | set(test_counts))
     if not all_rc:
         print(f"  Seed {seed}: no labeled root-cause windows after split.")
         return
-    only_train = [rc for rc in all_rc if train_counts.get(rc, 0) > 0 and test_counts.get(rc, 0) == 0]
+    only_train = [
+        rc for rc in all_rc if train_counts.get(rc, 0) > 0 and test_counts.get(rc, 0) == 0
+    ]
     only_test = [rc for rc in all_rc if test_counts.get(rc, 0) > 0 and train_counts.get(rc, 0) == 0]
     if only_train:
         print(f"  Seed {seed}: classes with train-only support: {only_train}")
@@ -361,9 +367,17 @@ def _attach_per_root_metrics(
 
 
 def train_and_eval_sta(
-    train_data, test_data, node_names, edge_index, device,
-    hidden_dim=32, epochs=100, seed=42, use_mm=False,
-    use_logs: bool = True, use_traces: bool = True,
+    train_data,
+    test_data,
+    node_names,
+    edge_index,
+    device,
+    hidden_dim=32,
+    epochs=100,
+    seed=42,
+    use_mm=False,
+    use_logs: bool = True,
+    use_traces: bool = True,
     contrastive_warmup: int = 10,
     warmup_mode: str = "class_aware",
 ):
@@ -375,11 +389,17 @@ def train_and_eval_sta(
 
     if use_mm:
         model = SelectThenAnalyze_MM(
-            F_metric=F_, hidden_dim=hidden_dim, num_nodes=N, k=k,
+            F_metric=F_,
+            hidden_dim=hidden_dim,
+            num_nodes=N,
+            k=k,
         ).to(device)
     else:
         model = SelectThenAnalyze(
-            num_features=F_, hidden_dim=hidden_dim, num_nodes=N, k=k,
+            num_features=F_,
+            hidden_dim=hidden_dim,
+            num_nodes=N,
+            k=k,
         ).to(device)
 
     anomalous = [d for d in train_data if d.root_cause[0] in name_to_idx]
@@ -393,7 +413,9 @@ def train_and_eval_sta(
         x_logs_sup = x_logs_sup.to(device)
     if x_traces_sup is not None:
         x_traces_sup = x_traces_sup.to(device)
-    y_sup = torch.tensor([name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device)
+    y_sup = torch.tensor(
+        [name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device
+    )
     ei = edge_index.to(device)
 
     # ---- Contrastive warmup (InfoNCE on Z_subgraph + variational GIB) ----
@@ -425,14 +447,26 @@ def train_and_eval_sta(
             opt_warm.zero_grad()
             if use_mm:
                 xla = (x_logs_sup[idx_a] if x_logs_sup is not None else None) if use_logs else None
-                xta = (x_traces_sup[idx_a] if x_traces_sup is not None else None) if use_traces else None
+                xta = (
+                    (x_traces_sup[idx_a] if x_traces_sup is not None else None)
+                    if use_traces
+                    else None
+                )
                 _, M_a, _, sel_a = model(x_sup[idx_a], xla, xta, ei)
             else:
                 _, M_a, _, sel_a = model(x_sup[idx_a], ei)
             if warmup_mode == "legacy":
                 if use_mm:
-                    xln = (x_logs_sup[idx_n] if x_logs_sup is not None else None) if use_logs else None
-                    xtn = (x_traces_sup[idx_n] if x_traces_sup is not None else None) if use_traces else None
+                    xln = (
+                        (x_logs_sup[idx_n] if x_logs_sup is not None else None)
+                        if use_logs
+                        else None
+                    )
+                    xtn = (
+                        (x_traces_sup[idx_n] if x_traces_sup is not None else None)
+                        if use_traces
+                        else None
+                    )
                     _, M_n, _, sel_n = model(x_sup[idx_n], xln, xtn, ei)
                 else:
                     _, M_n, _, sel_n = model(x_sup[idx_n], ei)
@@ -440,9 +474,9 @@ def train_and_eval_sta(
             # Mask-weighted embeddings (aligned with train_sta.py / train_sta_compact)
             def _embed(idx, M, sel):
                 b = idx.size(0)
-                if hasattr(model, 'light_encoder'):
+                if hasattr(model, "light_encoder"):
                     h = model.light_encoder(x_sup[idx].view(b * N, F_, -1)).view(b, N, -1)
-                elif hasattr(model, 'metric_encoder'):
+                elif hasattr(model, "metric_encoder"):
                     h = model.metric_encoder(x_sup[idx].view(b * N, F_, -1)).view(b, N, -1)
                 else:
                     h = sel.unsqueeze(-1).expand(b, N, 1)
@@ -475,11 +509,15 @@ def train_and_eval_sta(
         model.train()
         perm = torch.randperm(x_sup.size(0), device=device)
         for s in range(0, x_sup.size(0), 64):
-            idx = perm[s:s + 64]
+            idx = perm[s : s + 64]
             opt.zero_grad()
             if use_mm:
                 xb_l = (x_logs_sup[idx] if x_logs_sup is not None else None) if use_logs else None
-                xb_t = (x_traces_sup[idx] if x_traces_sup is not None else None) if use_traces else None
+                xb_t = (
+                    (x_traces_sup[idx] if x_traces_sup is not None else None)
+                    if use_traces
+                    else None
+                )
                 logits_full, M_soft, top_k, sel_logits = model(x_sup[idx], xb_l, xb_t, ei)
             else:
                 logits_full, M_soft, top_k, sel_logits = model(x_sup[idx], ei)
@@ -508,8 +546,16 @@ def train_and_eval_sta(
         for d in test_anom:
             x = d.x.unsqueeze(0).to(device)
             if use_mm:
-                xl = d.x_logs.unsqueeze(0).to(device) if (use_logs and hasattr(d, "x_logs")) else None
-                xt = d.x_traces.unsqueeze(0).to(device) if (use_traces and hasattr(d, "x_traces")) else None
+                xl = (
+                    d.x_logs.unsqueeze(0).to(device)
+                    if (use_logs and hasattr(d, "x_logs"))
+                    else None
+                )
+                xt = (
+                    d.x_traces.unsqueeze(0).to(device)
+                    if (use_traces and hasattr(d, "x_traces"))
+                    else None
+                )
                 logits_full, _, top_k, sel = model(x, xl, xt, ei)
             else:
                 logits_full, _, top_k, sel = model(x, ei)
@@ -520,9 +566,17 @@ def train_and_eval_sta(
 
 
 def train_and_eval_gat(
-    train_data, test_data, node_names, edge_index, device,
-    hidden_dim=32, epochs=100, seed=42, use_mm=False,
-    use_logs: bool = True, use_traces: bool = True,
+    train_data,
+    test_data,
+    node_names,
+    edge_index,
+    device,
+    hidden_dim=32,
+    epochs=100,
+    seed=42,
+    use_mm=False,
+    use_logs: bool = True,
+    use_traces: bool = True,
 ):
     set_all_seeds(seed)
     name_to_idx = {n: i for i, n in enumerate(node_names)}
@@ -532,7 +586,9 @@ def train_and_eval_gat(
     if use_mm:
         model = SpatioTemporalRCA_GAT_MM(F_metric=F_, hidden_dim=hidden_dim, num_nodes=N).to(device)
     else:
-        model = SpatioTemporalRCA_GAT(num_features=F_, hidden_dim=hidden_dim, num_nodes=N).to(device)
+        model = SpatioTemporalRCA_GAT(num_features=F_, hidden_dim=hidden_dim, num_nodes=N).to(
+            device
+        )
 
     anomalous = [d for d in train_data if d.root_cause[0] in name_to_idx]
     if len(anomalous) < 2:
@@ -545,7 +601,9 @@ def train_and_eval_gat(
         x_logs_sup = x_logs_sup.to(device)
     if x_traces_sup is not None:
         x_traces_sup = x_traces_sup.to(device)
-    y_sup = torch.tensor([name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device)
+    y_sup = torch.tensor(
+        [name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device
+    )
     ei = edge_index.to(device)
 
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
@@ -553,11 +611,15 @@ def train_and_eval_gat(
         model.train()
         perm = torch.randperm(x_sup.size(0), device=device)
         for s in range(0, x_sup.size(0), 64):
-            idx = perm[s:s + 64]
+            idx = perm[s : s + 64]
             opt.zero_grad()
             if use_mm:
                 xb_l = (x_logs_sup[idx] if x_logs_sup is not None else None) if use_logs else None
-                xb_t = (x_traces_sup[idx] if x_traces_sup is not None else None) if use_traces else None
+                xb_t = (
+                    (x_traces_sup[idx] if x_traces_sup is not None else None)
+                    if use_traces
+                    else None
+                )
                 logits, _, _ = model(x_sup[idx], xb_l, xb_t, ei)
             else:
                 logits, _, _ = model(x_sup[idx], ei)
@@ -573,8 +635,16 @@ def train_and_eval_gat(
         for d in test_anom:
             x = d.x.unsqueeze(0).to(device)
             if use_mm:
-                xl = d.x_logs.unsqueeze(0).to(device) if (use_logs and hasattr(d, "x_logs")) else None
-                xt = d.x_traces.unsqueeze(0).to(device) if (use_traces and hasattr(d, "x_traces")) else None
+                xl = (
+                    d.x_logs.unsqueeze(0).to(device)
+                    if (use_logs and hasattr(d, "x_logs"))
+                    else None
+                )
+                xt = (
+                    d.x_traces.unsqueeze(0).to(device)
+                    if (use_traces and hasattr(d, "x_traces"))
+                    else None
+                )
                 logits, _, _ = model(x, xl, xt, ei)
             else:
                 logits, _, _ = model(x, ei)
@@ -584,8 +654,14 @@ def train_and_eval_gat(
 
 
 def train_and_eval_late_gib(
-    train_data, test_data, node_names, edge_index, device,
-    hidden_dim=32, epochs=100, seed=42,
+    train_data,
+    test_data,
+    node_names,
+    edge_index,
+    device,
+    hidden_dim=32,
+    epochs=100,
+    seed=42,
 ):
     """Late-Bottleneck STGCN+GIB (Phase 2 supervisée seulement).
 
@@ -606,14 +682,17 @@ def train_and_eval_late_gib(
         return None
 
     x_sup = torch.stack([d.x for d in anomalous]).to(device)  # [B, N, F, W]
-    y_sup = torch.tensor([name_to_idx[d.root_cause[0]] for d in anomalous],
-                         dtype=torch.long, device=device)
+    y_sup = torch.tensor(
+        [name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device
+    )
     ei = edge_index.to(device)
     F_ = x_sup.size(2)  # num_features (not N)
 
     model = SpatioTemporalRCA(
-        num_features=F_, hidden_dim=hidden_dim,
-        num_nodes=N, gib_temperature=1.0,
+        num_features=F_,
+        hidden_dim=hidden_dim,
+        num_nodes=N,
+        gib_temperature=1.0,
     ).to(device)
 
     n_sup = x_sup.size(0)
@@ -633,7 +712,7 @@ def train_and_eval_late_gib(
         model.train()
         perm = torch.randperm(n_tr, device=device)
         for s in range(0, n_tr, 64):
-            idx = perm[s:s + 64]
+            idx = perm[s : s + 64]
             B = idx.size(0)
             opt.zero_grad()
             x_flat = x_tr[idx].view(B * N, F_, -1)
@@ -723,9 +802,11 @@ def _run_single_dataset(
     sta_raw_runs, gat_raw_runs = [], []
     sta_f_runs, gat_f_runs = [], []
     cascade_gammas = [
-        g for g in (
+        g
+        for g in (
             float(tok) for tok in str(getattr(args, "cascade_prior_gamma", "0") or "0").split(",")
-        ) if g > 0
+        )
+        if g > 0
     ]
     sta_prior_runs: Dict[float, List] = {g: [] for g in cascade_gammas}
     gat_prior_runs: Dict[float, List] = {g: [] for g in cascade_gammas}
@@ -789,6 +870,7 @@ def _run_single_dataset(
 
         if args.use_mm and args.mm_strict:
             eps = 1e-8
+
             def _has_signal_on_all(dl: list, attr: str) -> bool:
                 return bool(dl) and all(
                     hasattr(d, attr)
@@ -801,11 +883,22 @@ def _run_single_dataset(
             need_traces = not bool(args.mm_logs_only)
             ok = True
             if need_logs:
-                ok = ok and _has_signal_on_all(train_data, "x_logs") and _has_signal_on_all(test_data, "x_logs")
+                ok = (
+                    ok
+                    and _has_signal_on_all(train_data, "x_logs")
+                    and _has_signal_on_all(test_data, "x_logs")
+                )
             if need_traces:
-                ok = ok and _has_signal_on_all(train_data, "x_traces") and _has_signal_on_all(test_data, "x_traces")
+                ok = (
+                    ok
+                    and _has_signal_on_all(train_data, "x_traces")
+                    and _has_signal_on_all(test_data, "x_traces")
+                )
             if not ok:
-                print("  Seed %s: MM strict enabled but required modality signal missing; skipping this seed." % seed)
+                print(
+                    "  Seed %s: MM strict enabled but required modality signal missing; skipping this seed."
+                    % seed
+                )
                 mm_skipped_seeds.append(int(seed))
                 split_trace["mm_skipped_seeds"].append(int(seed))
                 continue
@@ -818,6 +911,7 @@ def _run_single_dataset(
 
         if args.use_mm and args.mm_trace_prior:
             eps = 1e-8
+
             def _has_any_trace_signal(dl: list) -> bool:
                 return any(
                     hasattr(d, "x_traces")
@@ -825,22 +919,39 @@ def _run_single_dataset(
                     and float(d.x_traces.std().item()) > eps
                     for d in dl
                 )
+
             if _has_any_trace_signal(train_data) or _has_any_trace_signal(test_data):
                 use_logs = False
 
         r_sta_raw = train_and_eval_sta(
-            train_data, test_data, node_names, edge_index, device,
-            hidden_dim=args.hidden_dim, epochs=args.epochs, seed=seed,
-            use_mm=args.use_mm, use_logs=use_logs, use_traces=use_traces,
+            train_data,
+            test_data,
+            node_names,
+            edge_index,
+            device,
+            hidden_dim=args.hidden_dim,
+            epochs=args.epochs,
+            seed=seed,
+            use_mm=args.use_mm,
+            use_logs=use_logs,
+            use_traces=use_traces,
             contrastive_warmup=args.sta_contrastive_warmup,
             warmup_mode=getattr(args, "sta_warmup_mode", "class_aware"),
         )
         if r_sta_raw:
             sta_raw_runs.append(r_sta_raw)
         r_gat_raw = train_and_eval_gat(
-            train_data, test_data, node_names, edge_index, device,
-            hidden_dim=args.hidden_dim, epochs=args.epochs, seed=seed,
-            use_mm=args.use_mm, use_logs=use_logs, use_traces=use_traces,
+            train_data,
+            test_data,
+            node_names,
+            edge_index,
+            device,
+            hidden_dim=args.hidden_dim,
+            epochs=args.epochs,
+            seed=seed,
+            use_mm=args.use_mm,
+            use_logs=use_logs,
+            use_traces=use_traces,
         )
         if r_gat_raw:
             gat_raw_runs.append(r_gat_raw)
@@ -850,6 +961,7 @@ def _run_single_dataset(
             # same filtered test list, so per-case logits align with windows.
             # The gamma sweep is free - one trained model, several blends.
             from rca_pipeline.cascade_prior import apply_cascade_prior
+
             test_anom = [d for d in test_data if d.root_cause[0] in name_to_idx]
             for raw, prior_runs in ((r_sta_raw, sta_prior_runs), (r_gat_raw, gat_prior_runs)):
                 if not raw:
@@ -859,16 +971,27 @@ def _run_single_dataset(
                     continue
                 for g in cascade_gammas:
                     blended = [
-                        apply_cascade_prior(z, d.x, edge_index, g,
-                                            tau=float(getattr(args, 'cascade_prior_tau', 0.25)))
+                        apply_cascade_prior(
+                            z,
+                            d.x,
+                            edge_index,
+                            g,
+                            tau=float(getattr(args, "cascade_prior_tau", 0.25)),
+                        )
                         for z, d in zip(yp, test_anom)
                     ]
                     prior_runs[g].append((list(yt), blended))
 
         if getattr(args, "include_late_gib", False):
             r_lgib = train_and_eval_late_gib(
-                train_data, test_data, node_names, edge_index, device,
-                hidden_dim=args.hidden_dim, epochs=args.epochs, seed=seed,
+                train_data,
+                test_data,
+                node_names,
+                edge_index,
+                device,
+                hidden_dim=args.hidden_dim,
+                epochs=args.epochs,
+                seed=seed,
             )
             if r_lgib:
                 late_gib_runs.append(r_lgib)
@@ -885,9 +1008,17 @@ def _run_single_dataset(
 
             if train_f and test_f:
                 r_sta_f = train_and_eval_sta(
-                    train_f, test_f, node_names, edge_index, device,
-                    hidden_dim=args.hidden_dim, epochs=args.epochs, seed=seed,
-                    use_mm=args.use_mm, use_logs=use_logs, use_traces=use_traces,
+                    train_f,
+                    test_f,
+                    node_names,
+                    edge_index,
+                    device,
+                    hidden_dim=args.hidden_dim,
+                    epochs=args.epochs,
+                    seed=seed,
+                    use_mm=args.use_mm,
+                    use_logs=use_logs,
+                    use_traces=use_traces,
                     contrastive_warmup=args.sta_contrastive_warmup,
                     warmup_mode=getattr(args, "sta_warmup_mode", "class_aware"),
                 )
@@ -895,9 +1026,17 @@ def _run_single_dataset(
                     sta_f_runs.append(r_sta_f)
 
                 r_gat_f = train_and_eval_gat(
-                    train_f, test_f, node_names, edge_index, device,
-                    hidden_dim=args.hidden_dim, epochs=args.epochs, seed=seed,
-                    use_mm=args.use_mm, use_logs=use_logs, use_traces=use_traces,
+                    train_f,
+                    test_f,
+                    node_names,
+                    edge_index,
+                    device,
+                    hidden_dim=args.hidden_dim,
+                    epochs=args.epochs,
+                    seed=seed,
+                    use_mm=args.use_mm,
+                    use_logs=use_logs,
+                    use_traces=use_traces,
                 )
                 if r_gat_f:
                     gat_f_runs.append(r_gat_f)
@@ -910,23 +1049,32 @@ def _run_single_dataset(
     if sta_runs:
         sta_m = rca_metrics.compute_with_std(sta_runs)
         sta_name = "STA-MM" if args.use_mm else "STA"
-        rca_metrics.print_summary(sta_m, model_name=f"{sta_name} ({ds_name})",
-                                  reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"))
+        rca_metrics.print_summary(
+            sta_m,
+            model_name=f"{sta_name} ({ds_name})",
+            reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"),
+        )
         compare_with_rcaeval_baselines(sta_m, dataset_name=ds_name, model_name=sta_name)
         ds_results[sta_name] = sta_m
 
     if gat_runs:
         gat_m = rca_metrics.compute_with_std(gat_runs)
         gat_name = "GATv2-MM" if args.use_mm else "GATv2"
-        rca_metrics.print_summary(gat_m, model_name=f"{gat_name} ({ds_name})",
-                                  reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"))
+        rca_metrics.print_summary(
+            gat_m,
+            model_name=f"{gat_name} ({ds_name})",
+            reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"),
+        )
         compare_with_rcaeval_baselines(gat_m, dataset_name=ds_name, model_name=gat_name)
         ds_results[gat_name] = gat_m
 
     if late_gib_runs:
         lgib_m = rca_metrics.compute_with_std(late_gib_runs)
-        rca_metrics.print_summary(lgib_m, model_name=f"Late-STGCN+GIB ({ds_name})",
-                                  reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"))
+        rca_metrics.print_summary(
+            lgib_m,
+            model_name=f"Late-STGCN+GIB ({ds_name})",
+            reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"),
+        )
         compare_with_rcaeval_baselines(lgib_m, dataset_name=ds_name, model_name="Late-STGCN+GIB")
         ds_results["Late-STGCN+GIB"] = lgib_m
         per_seed_lgib = [rca_metrics.compute(yt, yp) for (yt, yp) in late_gib_runs]
@@ -935,8 +1083,13 @@ def _run_single_dataset(
             for k in RCAEvalMetrics.METRIC_KEYS
         }
         _attach_per_root_metrics(
-            ds_results, "Late-STGCN+GIB", "Late-STGCN+GIB",
-            late_gib_runs, node_names, rca_metrics, ds_name,
+            ds_results,
+            "Late-STGCN+GIB",
+            "Late-STGCN+GIB",
+            late_gib_runs,
+            node_names,
+            rca_metrics,
+            ds_name,
         )
 
     # Bootstrap CI across seed-level aggregate metrics (CI on mean across seeds).
@@ -944,7 +1097,10 @@ def _run_single_dataset(
     def _add_ci(model_key: str) -> None:
         if model_key not in ds_results:
             return
-        per_seed = [rca_metrics.compute(yt, yp) for (yt, yp) in (sta_runs if "STA" in model_key else gat_runs)]
+        per_seed = [
+            rca_metrics.compute(yt, yp)
+            for (yt, yp) in (sta_runs if "STA" in model_key else gat_runs)
+        ]
         ds_results[model_key]["ci95"] = {
             k: bootstrap_ci([float(r[k]) for r in per_seed], n_boot=2000, alpha=0.05, seed=0)
             for k in RCAEvalMetrics.METRIC_KEYS
@@ -961,8 +1117,10 @@ def _run_single_dataset(
             key = f"{base_key}+cascade@{g}"
             prior_m = rca_metrics.compute_with_std(prior_runs)
             rca_metrics.print_summary(
-                prior_m, model_name=f"{key} ({ds_name})",
-                reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"))
+                prior_m,
+                model_name=f"{key} ({ds_name})",
+                reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"),
+            )
             ds_results[key] = prior_m
             per_seed_p = [rca_metrics.compute(yt, yp) for (yt, yp) in prior_runs]
             ds_results[key]["ci95"] = {
@@ -971,7 +1129,13 @@ def _run_single_dataset(
             }
             ds_results[key]["cascade_prior_gamma"] = g
             _attach_per_root_metrics(
-                ds_results, key, key, prior_runs, node_names, rca_metrics, ds_name,
+                ds_results,
+                key,
+                key,
+                prior_runs,
+                node_names,
+                rca_metrics,
+                ds_name,
             )
 
     if getattr(args, "ensemble", False) and sta_runs and gat_runs:
@@ -981,32 +1145,44 @@ def _run_single_dataset(
             expected_calibration_error,
             oracle_top1,
         )
+
         ens_runs = ensemble_runs(sta_runs, gat_runs, mode="soft")
         if ens_runs:
             ens_m = rca_metrics.compute_with_std(ens_runs)
             ens_name = "Ensemble-MM" if args.use_mm else "Ensemble"
-            rca_metrics.print_summary(ens_m, model_name=f"{ens_name} STA+GATv2 ({ds_name})",
-                                      reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"))
+            rca_metrics.print_summary(
+                ens_m,
+                model_name=f"{ens_name} STA+GATv2 ({ds_name})",
+                reference=RCAEVAL_PUBLISHED_BASELINES.get("BARO"),
+            )
             ds_results[ens_name] = ens_m
             per_seed_ens = [rca_metrics.compute(yt, yp) for (yt, yp) in ens_runs]
             ds_results[ens_name]["ci95"] = {
-                k: bootstrap_ci([float(r[k]) for r in per_seed_ens], n_boot=2000, alpha=0.05, seed=0)
+                k: bootstrap_ci(
+                    [float(r[k]) for r in per_seed_ens], n_boot=2000, alpha=0.05, seed=0
+                )
                 for k in RCAEvalMetrics.METRIC_KEYS
             }
             # Descriptive test-set calibration (no fitting → no leakage).
             ds_results[ens_name]["ece"] = {
-                "sta": float(np.mean([
-                    expected_calibration_error(yp, yt) for (yt, yp) in sta_runs
-                ])),
-                "gatv2": float(np.mean([
-                    expected_calibration_error(yp, yt) for (yt, yp) in gat_runs
-                ])),
-                "ensemble": float(np.mean([
-                    expected_calibration_error(yp, yt) for (yt, yp) in ens_runs
-                ])),
+                "sta": float(
+                    np.mean([expected_calibration_error(yp, yt) for (yt, yp) in sta_runs])
+                ),
+                "gatv2": float(
+                    np.mean([expected_calibration_error(yp, yt) for (yt, yp) in gat_runs])
+                ),
+                "ensemble": float(
+                    np.mean([expected_calibration_error(yp, yt) for (yt, yp) in ens_runs])
+                ),
             }
             _attach_per_root_metrics(
-                ds_results, "Ensemble", ens_name, ens_runs, node_names, rca_metrics, ds_name,
+                ds_results,
+                "Ensemble",
+                ens_name,
+                ens_runs,
+                node_names,
+                rca_metrics,
+                ds_name,
             )
             # Routing headroom diagnostics: how often the models disagree,
             # what a perfect per-case router would score (oracle), and how
@@ -1014,23 +1190,27 @@ def _run_single_dataset(
             weight_sweep = {}
             for w in (0.25, 0.5, 0.75):
                 runs_w = ensemble_runs(sta_runs, gat_runs, mode="soft", weight_a=w)
-                weight_sweep[f"w_sta={w}"] = float(np.mean([
-                    rca_metrics.compute(yt, yp)["avg1"] for (yt, yp) in runs_w
-                ]))
+                weight_sweep[f"w_sta={w}"] = float(
+                    np.mean([rca_metrics.compute(yt, yp)["avg1"] for (yt, yp) in runs_w])
+                )
             conf_runs = ensemble_runs(sta_runs, gat_runs, mode="confidence")
             ds_results[ens_name]["ensemble_analysis"] = {
                 "disagreement_rate_top1": float(disagreement_rate(sta_runs, gat_runs)),
                 "oracle_top1": float(oracle_top1(sta_runs, gat_runs)),
                 "soft_vote_avg1_by_weight": weight_sweep,
-                "confidence_vote_avg1": float(np.mean([
-                    rca_metrics.compute(yt, yp)["avg1"] for (yt, yp) in conf_runs
-                ])) if conf_runs else None,
+                "confidence_vote_avg1": float(
+                    np.mean([rca_metrics.compute(yt, yp)["avg1"] for (yt, yp) in conf_runs])
+                )
+                if conf_runs
+                else None,
             }
             ana = ds_results[ens_name]["ensemble_analysis"]
-            print(f"  [ensemble] top-1 disagreement={ana['disagreement_rate_top1']:.3f}  "
-                  f"oracle={ana['oracle_top1']:.3f}  "
-                  f"conf-vote avg1={ana['confidence_vote_avg1']:.3f}  "
-                  f"weight sweep={ {k: round(v, 3) for k, v in weight_sweep.items()} }")
+            print(
+                f"  [ensemble] top-1 disagreement={ana['disagreement_rate_top1']:.3f}  "
+                f"oracle={ana['oracle_top1']:.3f}  "
+                f"conf-vote avg1={ana['confidence_vote_avg1']:.3f}  "
+                f"weight sweep={ {k: round(v, 3) for k, v in weight_sweep.items()} }"
+            )
 
     if args.enable_drift:
         if sta_raw_runs:
@@ -1105,26 +1285,35 @@ def _run_single_dataset(
 
     print("\n  --- Published baselines (RCAEval paper) ---")
     for method, ref in RCAEVAL_PUBLISHED_BASELINES.items():
-        print(f"  {method:>15s}: Avg@1={ref['avg1']:.2f}  Avg@5={ref['avg5']:.2f}  MRR={ref['mrr']:.2f}")
+        print(
+            f"  {method:>15s}: Avg@1={ref['avg1']:.2f}  Avg@5={ref['avg5']:.2f}  MRR={ref['mrr']:.2f}"
+        )
 
     # Per-root-cause Top-1 for all real datasets (RCAEval + ObservIT).
     sta_model_key = "STA-MM" if args.use_mm else "STA"
     gat_model_key = "GATv2-MM" if args.use_mm else "GATv2"
-    _attach_per_root_metrics(ds_results, "STA", sta_model_key, sta_runs, node_names, rca_metrics, ds_name)
-    _attach_per_root_metrics(ds_results, "GATv2", gat_model_key, gat_runs, node_names, rca_metrics, ds_name)
+    _attach_per_root_metrics(
+        ds_results, "STA", sta_model_key, sta_runs, node_names, rca_metrics, ds_name
+    )
+    _attach_per_root_metrics(
+        ds_results, "GATv2", gat_model_key, gat_runs, node_names, rca_metrics, ds_name
+    )
 
     return ds_results
 
 
 def main():
     parser = argparse.ArgumentParser(description="Benchmark on RCAEval real datasets")
-    parser.add_argument("--dataset", type=str, default="trainticket",
-                        help="Dataset name or 'all'")
+    parser.add_argument("--dataset", type=str, default="trainticket", help="Dataset name or 'all'")
     parser.add_argument("--seeds", type=str, default="42,123,7")
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--hidden-dim", type=int, default=32)
-    parser.add_argument("--sta-contrastive-warmup", type=int, default=0,
-                        help="Contrastive warmup epochs for STA (default 0 for RCAEval real)")
+    parser.add_argument(
+        "--sta-contrastive-warmup",
+        type=int,
+        default=0,
+        help="Contrastive warmup epochs for STA (default 0 for RCAEval real)",
+    )
     parser.add_argument(
         "--allow-real-warmup",
         action="store_true",
@@ -1136,38 +1325,76 @@ def main():
         default="class_aware",
         choices=["class_aware", "legacy"],
         help="Warmup InfoNCE negatives: class_aware masks same-root-cause pairs "
-             "(fix for the real-data collapse); legacy reproduces the old behavior.",
+        "(fix for the real-data collapse); legacy reproduces the old behavior.",
     )
     parser.add_argument("--rcaeval-root", type=str, default="rcaeval")
-    parser.add_argument("--max-cases", type=int, default=None,
-                        help="Limit number of failure cases loaded (speeds up MM extraction)")
-    parser.add_argument("--use-mm", action="store_true",
-                        help="Use multimodal variants (expects x_logs/x_traces when available)")
-    parser.add_argument("--mm-strict", action="store_true",
-                        help="When --use-mm is set, require logs+traces on all used samples")
-    parser.add_argument("--mm-logs-only", action="store_true",
-                        help="When --use-mm is set, use metrics+logs only (ignore traces)")
-    parser.add_argument("--mm-traces-only", action="store_true",
-                        help="When --use-mm is set, use metrics+traces only (ignore logs)")
-    parser.add_argument("--mm-trace-prior", action="store_true",
-                        help="When --use-mm is set, ignore logs if traces are present with signal (safe default)")
-    parser.add_argument("--ensemble", action="store_true",
-                        help="Also report a post-hoc STA+GATv2 soft-vote ensemble (no retraining)")
-    parser.add_argument("--cascade-prior-tau", type=float, default=0.25,
-                        help="Sharpness of the propagation prior before blending "
-                             "(lower = sharper; the prior must compete with near "
-                             "one-hot model probabilities).")
-    parser.add_argument("--cascade-prior-gamma", type=str, default="0",
-                        help="Blend weight(s) for the propagation prior (quiet node, loud "
-                             "neighbors); comma-separated sweep allowed (e.g. 0.2,0.3,0.5) - "
-                             "the blend is post-hoc so extra gammas cost nothing. 0 disables. "
-                             "Validate per-scenario before adopting.")
-    parser.add_argument("--enable-drift", action="store_true",
-                        help="Enable ADWIN drift cooldown filter before train/eval")
-    parser.add_argument("--drift-delta", type=float, default=0.002,
-                        help="ADWIN delta for drift detector")
-    parser.add_argument("--drift-cooldown-steps", type=int, default=30,
-                        help="Cooldown steps to skip RCA after drift event")
+    parser.add_argument(
+        "--max-cases",
+        type=int,
+        default=None,
+        help="Limit number of failure cases loaded (speeds up MM extraction)",
+    )
+    parser.add_argument(
+        "--use-mm",
+        action="store_true",
+        help="Use multimodal variants (expects x_logs/x_traces when available)",
+    )
+    parser.add_argument(
+        "--mm-strict",
+        action="store_true",
+        help="When --use-mm is set, require logs+traces on all used samples",
+    )
+    parser.add_argument(
+        "--mm-logs-only",
+        action="store_true",
+        help="When --use-mm is set, use metrics+logs only (ignore traces)",
+    )
+    parser.add_argument(
+        "--mm-traces-only",
+        action="store_true",
+        help="When --use-mm is set, use metrics+traces only (ignore logs)",
+    )
+    parser.add_argument(
+        "--mm-trace-prior",
+        action="store_true",
+        help="When --use-mm is set, ignore logs if traces are present with signal (safe default)",
+    )
+    parser.add_argument(
+        "--ensemble",
+        action="store_true",
+        help="Also report a post-hoc STA+GATv2 soft-vote ensemble (no retraining)",
+    )
+    parser.add_argument(
+        "--cascade-prior-tau",
+        type=float,
+        default=0.25,
+        help="Sharpness of the propagation prior before blending "
+        "(lower = sharper; the prior must compete with near "
+        "one-hot model probabilities).",
+    )
+    parser.add_argument(
+        "--cascade-prior-gamma",
+        type=str,
+        default="0",
+        help="Blend weight(s) for the propagation prior (quiet node, loud "
+        "neighbors); comma-separated sweep allowed (e.g. 0.2,0.3,0.5) - "
+        "the blend is post-hoc so extra gammas cost nothing. 0 disables. "
+        "Validate per-scenario before adopting.",
+    )
+    parser.add_argument(
+        "--enable-drift",
+        action="store_true",
+        help="Enable ADWIN drift cooldown filter before train/eval",
+    )
+    parser.add_argument(
+        "--drift-delta", type=float, default=0.002, help="ADWIN delta for drift detector"
+    )
+    parser.add_argument(
+        "--drift-cooldown-steps",
+        type=int,
+        default=30,
+        help="Cooldown steps to skip RCA after drift event",
+    )
     parser.add_argument("--output-json", type=str, default=None)
     parser.add_argument(
         "--normalize",
@@ -1192,6 +1419,7 @@ def main():
         help="Longueur de fenêtre temporelle pour l'export observ-it (défaut: 12).",
     )
     from rca_pipeline.topologies import TOPOLOGIES as _AVAILABLE_TOPOLOGIES
+
     parser.add_argument(
         "--observit-topology",
         type=str,
@@ -1217,13 +1445,16 @@ def main():
         help="Namespace Kubernetes à interroger dans Loki (défaut: sock-shop).",
     )
     from rca_pipeline.config import BenchmarkRealConfig, parse_args_with_config
+
     args = parse_args_with_config(parser, BenchmarkRealConfig)
 
     if args.mm_logs_only and args.mm_traces_only:
         raise SystemExit("--mm-logs-only and --mm-traces-only are mutually exclusive.")
     if args.mm_trace_prior and (args.mm_logs_only or args.mm_traces_only):
         raise SystemExit("--mm-trace-prior is incompatible with --mm-logs-only/--mm-traces-only.")
-    _enforce_real_warmup_guard(args.sta_contrastive_warmup, bool(getattr(args, "allow_real_warmup", False)))
+    _enforce_real_warmup_guard(
+        args.sta_contrastive_warmup, bool(getattr(args, "allow_real_warmup", False))
+    )
 
     seeds = [int(s) for s in args.seeds.split(",")]
     if bool(getattr(args, "deterministic", False)):
@@ -1296,9 +1527,9 @@ def main():
     all_results = {}
 
     for ds_name in datasets:
-        print(f"\n{'='*70}")
+        print(f"\n{'=' * 70}")
         print(f"  DATASET: {ds_name}")
-        print(f"{'='*70}")
+        print(f"{'=' * 70}")
 
         data_list, node_names, edge_index = loader.load(ds_name, max_cases=args.max_cases)
         ds_results = _run_single_dataset(

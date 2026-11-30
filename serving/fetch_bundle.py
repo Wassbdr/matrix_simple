@@ -35,9 +35,7 @@ def fetch(model: str, alias: str, dest: str, artifact_path: str = "bundle") -> s
     client = mlflow.MlflowClient()
     mv = client.get_model_version_by_alias(model, alias)
     logger.info("Resolved %s@%s -> version %s (run %s)", model, alias, mv.version, mv.run_id)
-    local = mlflow.artifacts.download_artifacts(
-        run_id=mv.run_id, artifact_path=artifact_path
-    )
+    local = mlflow.artifacts.download_artifacts(run_id=mv.run_id, artifact_path=artifact_path)
 
     dest_path = Path(dest)
     if dest_path.exists():

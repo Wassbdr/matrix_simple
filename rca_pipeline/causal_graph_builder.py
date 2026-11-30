@@ -32,15 +32,16 @@ logger = logging.getLogger(__name__)
 
 
 class CausalGraphResult(NamedTuple):
-    edge_index: torch.Tensor           # [2, E_causal]
-    edge_weights: torch.Tensor         # [E_causal]
-    method_used: str                   # "pc" | "fci" | "granger" | "notears"
-    causal_sufficiency_score: float    # 0-1; 1 = perfectly sufficient
+    edge_index: torch.Tensor  # [2, E_causal]
+    edge_weights: torch.Tensor  # [E_causal]
+    method_used: str  # "pc" | "fci" | "granger" | "notears"
+    causal_sufficiency_score: float  # 0-1; 1 = perfectly sufficient
 
 
 # ---------------------------------------------------------------------------
 # Granger causality (lightweight, always available)
 # ---------------------------------------------------------------------------
+
 
 def _granger_adjacency(
     X: np.ndarray,
@@ -77,10 +78,7 @@ def _granger_adjacency(
             pair = np.column_stack([X[:, j], X[:, i]])
             try:
                 res = grangercausalitytests(pair, maxlag=max_lag, verbose=False)
-                min_p = min(
-                    res[lag][0]["ssr_ftest"][1]
-                    for lag in range(1, max_lag + 1)
-                )
+                min_p = min(res[lag][0]["ssr_ftest"][1] for lag in range(1, max_lag + 1))
                 if min_p < alpha:
                     adj[i, j] = 1.0
             except Exception:
@@ -91,6 +89,7 @@ def _granger_adjacency(
 # ---------------------------------------------------------------------------
 # PC algorithm wrapper
 # ---------------------------------------------------------------------------
+
 
 def _pc_adjacency(
     X: np.ndarray,
@@ -141,6 +140,7 @@ def _pc_adjacency(
 # FCI fallback
 # ---------------------------------------------------------------------------
 
+
 def _fci_adjacency(
     X: np.ndarray,
     alpha: float = 0.05,
@@ -170,6 +170,7 @@ def _fci_adjacency(
 # ---------------------------------------------------------------------------
 # NOTEARS-LR: Differentiable DAG Learning (Zheng et al., NeurIPS 2018)
 # ---------------------------------------------------------------------------
+
 
 def _notears_lr(
     X: np.ndarray,
@@ -248,7 +249,7 @@ def _notears_lr(
         if abs(h_new) < h_tol:
             break
 
-        if h_new > 0.25 * h_val if 'h_val' in dir() else True:
+        if h_new > 0.25 * h_val if "h_val" in dir() else True:
             rho = min(rho * 10, rho_max)
         alpha += rho * h_new
 
@@ -260,6 +261,7 @@ def _notears_lr(
 # ---------------------------------------------------------------------------
 # Main builder
 # ---------------------------------------------------------------------------
+
 
 class CausalGraphBuilder:
     """
@@ -317,8 +319,11 @@ class CausalGraphBuilder:
             if adj_causal is not None:
                 method_used = "pc"
                 if cs_score < self.cs_fallback_threshold:
-                    logger.info("CS score %.2f < %.2f - falling back to FCI",
-                                cs_score, self.cs_fallback_threshold)
+                    logger.info(
+                        "CS score %.2f < %.2f - falling back to FCI",
+                        cs_score,
+                        self.cs_fallback_threshold,
+                    )
                     adj_fci, cs_fci = _fci_adjacency(X_healthy, self.alpha)
                     if adj_fci is not None:
                         adj_causal = adj_fci
@@ -403,16 +408,20 @@ if __name__ == "__main__":
     # Test Granger
     builder = CausalGraphBuilder(method="granger")
     r = builder.build(X)
-    print(f"  Granger: {r.edge_index.size(1)} edges, method={r.method_used}, "
-          f"CS={r.causal_sufficiency_score:.2f}")
+    print(
+        f"  Granger: {r.edge_index.size(1)} edges, method={r.method_used}, "
+        f"CS={r.causal_sufficiency_score:.2f}"
+    )
     assert r.method_used == "granger"
 
     # Test hybrid with structural edges
     struct_ei = torch.tensor([[0, 1, 2], [1, 2, 3]])
     builder = CausalGraphBuilder(method="hybrid")
     r = builder.build(X, struct_ei)
-    print(f"  Hybrid: {r.edge_index.size(1)} edges, method={r.method_used}, "
-          f"CS={r.causal_sufficiency_score:.2f}")
+    print(
+        f"  Hybrid: {r.edge_index.size(1)} edges, method={r.method_used}, "
+        f"CS={r.causal_sufficiency_score:.2f}"
+    )
     assert r.edge_index.size(1) >= struct_ei.size(1)
 
     print("\n=== causal_graph_builder tests passed ===")

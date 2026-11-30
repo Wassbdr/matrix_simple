@@ -26,13 +26,14 @@ import numpy as np
 class GrayScore(NamedTuple):
     is_gray: bool
     confidence: float
-    mechanism: str            # "p99_p50" | "decorrelation" | "trend" | "limplock" | "none"
+    mechanism: str  # "p99_p50" | "decorrelation" | "trend" | "limplock" | "none"
     affected_nodes: List[int]
 
 
 # ---------------------------------------------------------------------------
 # 1. P99/P50 micro-stutter detector
 # ---------------------------------------------------------------------------
+
 
 def detect_p99_p50(
     window: np.ndarray,
@@ -61,6 +62,7 @@ def detect_p99_p50(
 # ---------------------------------------------------------------------------
 # 2. Inter-metric decorrelation
 # ---------------------------------------------------------------------------
+
 
 def detect_decorrelation(
     window_mts: np.ndarray,
@@ -105,6 +107,7 @@ def detect_decorrelation(
 # 3. Monotone trend (Mann-Kendall)
 # ---------------------------------------------------------------------------
 
+
 def _mann_kendall_s(x: np.ndarray) -> float:
     n = len(x)
     s = 0
@@ -145,6 +148,7 @@ def detect_trend(
 # 4. Limplock signal (Google 2023)
 # ---------------------------------------------------------------------------
 
+
 def detect_limplock(
     queue_depth_rate: np.ndarray,
     cpu_usage: np.ndarray,
@@ -174,6 +178,7 @@ def detect_limplock(
 # ---------------------------------------------------------------------------
 # Composite detector
 # ---------------------------------------------------------------------------
+
 
 def detect_gray_failure(
     window_mts: np.ndarray,
@@ -275,8 +280,13 @@ if __name__ == "__main__":
     limplock_data[7, 5, :] = np.linspace(0, 100, W6)  # growing queue depth
     r = detect_gray_failure(
         limplock_data,
-        cpu_idx=0, memory_idx=1, latency_idx=4, queue_depth_idx=5,
-        p99_threshold=10.0, decorr_threshold=0.8, trend_threshold=0.9,  # disable other detectors
+        cpu_idx=0,
+        memory_idx=1,
+        latency_idx=4,
+        queue_depth_idx=5,
+        p99_threshold=10.0,
+        decorr_threshold=0.8,
+        trend_threshold=0.9,  # disable other detectors
         limplock_threshold=5.0,
     )
     assert r.is_gray and r.mechanism == "limplock", f"expected limplock via composite: {r}"

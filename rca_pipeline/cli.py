@@ -10,7 +10,9 @@ from dataclasses import asdict
 def main() -> None:
     parser = argparse.ArgumentParser(prog="rca", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    rank_parser = commands.add_parser("rank", help="Rank services from an RCAEval case or metrics export.")
+    rank_parser = commands.add_parser(
+        "rank", help="Rank services from an RCAEval case or metrics export."
+    )
     rank_parser.add_argument("source", metavar="CASE_OR_METRICS")
     rank_parser.add_argument("--inject-time", type=int)
     rank_parser.add_argument("--top-k", type=int, default=3)

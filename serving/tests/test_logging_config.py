@@ -8,8 +8,12 @@ from serving.logging_config import JsonFormatter, configure_logging
 
 def _format(record_args: dict) -> dict:
     record = logging.LogRecord(
-        name="test", level=logging.INFO, pathname=__file__, lineno=1,
-        msg=record_args.pop("msg", "hello %s"), args=record_args.pop("args", ("world",)),
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg=record_args.pop("msg", "hello %s"),
+        args=record_args.pop("args", ("world",)),
         exc_info=None,
     )
     for key, value in record_args.items():

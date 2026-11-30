@@ -42,4 +42,5 @@ def bundle_dir(tmp_path_factory):
 def serve_module(bundle_dir):
     os.environ["MODEL_BUNDLE"] = str(bundle_dir)
     from serving import serve
+
     return serve

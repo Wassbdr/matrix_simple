@@ -52,6 +52,7 @@ logger = logging.getLogger(__name__)
 # ADWIN single-stream detector
 # ---------------------------------------------------------------------------
 
+
 class ADWIN:
     """
     ADWIN(δ) - ADaptive WINdowing drift detector.
@@ -69,9 +70,9 @@ class ADWIN:
 
     def __init__(self, delta: float = 0.002) -> None:
         self.delta = delta
-        self._total = 0.0           # sum of values in window
-        self._variance = 0.0        # online variance accumulator (Welford)
-        self._width = 0             # current window size
+        self._total = 0.0  # sum of values in window
+        self._variance = 0.0  # online variance accumulator (Welford)
+        self._width = 0  # current window size
         self._drift_detected = False
 
         # Compressed bucket representation:
@@ -191,6 +192,7 @@ class ADWIN:
 # Multi-metric drift detector
 # ---------------------------------------------------------------------------
 
+
 class MultiMetricDriftDetector:
     """
     Monitors N concurrent metric streams for drift.
@@ -219,9 +221,7 @@ class MultiMetricDriftDetector:
         self.cooldown_steps = cooldown_steps
         self.min_window = min_window
 
-        self._detectors: Dict[str, ADWIN] = {
-            name: ADWIN(delta=delta) for name in metric_names
-        }
+        self._detectors: Dict[str, ADWIN] = {name: ADWIN(delta=delta) for name in metric_names}
         self._drift_flags: Dict[str, bool] = {name: False for name in metric_names}
         self._cooldown_remaining: int = 0
         self._total_drift_events: int = 0
@@ -240,6 +240,7 @@ class MultiMetricDriftDetector:
             return
 
         import math
+
         if math.isnan(value) or math.isinf(value):
             return  # skip invalid values
 
@@ -295,12 +296,8 @@ class MultiMetricDriftDetector:
             "cooldown_remaining": self._cooldown_remaining,
             "total_drift_events": self._total_drift_events,
             "drift_flags": dict(self._drift_flags),
-            "window_widths": {
-                name: det.width for name, det in self._detectors.items()
-            },
-            "current_means": {
-                name: round(det.mean, 4) for name, det in self._detectors.items()
-            },
+            "window_widths": {name: det.width for name, det in self._detectors.items()},
+            "current_means": {name: round(det.mean, 4) for name, det in self._detectors.items()},
         }
 
     def reset(self) -> None:
@@ -315,6 +312,7 @@ class MultiMetricDriftDetector:
 # ---------------------------------------------------------------------------
 # Convenience factory for standard Kubernetes metrics
 # ---------------------------------------------------------------------------
+
 
 def make_k8s_drift_detector(
     delta: float = 0.002,
@@ -346,6 +344,7 @@ def make_k8s_drift_detector(
 
 if __name__ == "__main__":
     import random
+
     random.seed(42)
 
     print("=== ADWIN unit test ===")
@@ -372,28 +371,31 @@ if __name__ == "__main__":
     # Test 3: MultiMetric cooldown
     detector = make_k8s_drift_detector(cooldown_steps=5)
     for _ in range(50):
-        detector.update_batch({
-            "cpu_usage": random.gauss(0.3, 0.02),
-            "memory_bytes": random.gauss(500e6, 1e6),
-            "network_rx": random.gauss(1e6, 1e4),
-            "network_tx": random.gauss(0.5e6, 5e3),
-            "latency_p99": random.gauss(0.1, 0.005),
-            "error_rate": random.gauss(0.01, 0.001),
-        })
+        detector.update_batch(
+            {
+                "cpu_usage": random.gauss(0.3, 0.02),
+                "memory_bytes": random.gauss(500e6, 1e6),
+                "network_rx": random.gauss(1e6, 1e4),
+                "network_tx": random.gauss(0.5e6, 5e3),
+                "latency_p99": random.gauss(0.1, 0.005),
+                "error_rate": random.gauss(0.01, 0.001),
+            }
+        )
     # Simulate deployment (large step change)
     for _ in range(30):
-        detector.update_batch({
-            "cpu_usage": random.gauss(0.8, 0.05),
-            "memory_bytes": random.gauss(900e6, 5e6),
-            "network_rx": random.gauss(5e6, 1e5),
-            "network_tx": random.gauss(3e6, 1e4),
-            "latency_p99": random.gauss(0.5, 0.02),
-            "error_rate": random.gauss(0.05, 0.005),
-        })
+        detector.update_batch(
+            {
+                "cpu_usage": random.gauss(0.8, 0.05),
+                "memory_bytes": random.gauss(900e6, 5e6),
+                "network_rx": random.gauss(5e6, 1e5),
+                "network_tx": random.gauss(3e6, 1e4),
+                "latency_p99": random.gauss(0.5, 0.02),
+                "error_rate": random.gauss(0.05, 0.005),
+            }
+        )
     in_cooldown = detector.is_in_cooldown()
     summary = detector.get_drift_summary()
-    print(f"  Test 3: drift_events={summary['total_drift_events']}, "
-          f"in_cooldown={in_cooldown}")
+    print(f"  Test 3: drift_events={summary['total_drift_events']}, in_cooldown={in_cooldown}")
     print("  Test 3 PASS: Multi-metric detector works")
 
     print("\n=== All tests passed ===")
@@ -402,6 +404,7 @@ if __name__ == "__main__":
 # ---------------------------------------------------------------------------
 # Test-Time Adaptation (TTA) for concept drift
 # ---------------------------------------------------------------------------
+
 
 class TestTimeAdaptation:
     """
@@ -442,16 +445,24 @@ class TestTimeAdaptation:
 
     def _save_bn_state(self):
         import torch
+
         for name, module in self.model.named_modules():
             if isinstance(module, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)):
                 self._original_bn_state[name] = {
-                    'running_mean': module.running_mean.clone() if module.running_mean is not None else None,
-                    'running_var': module.running_var.clone() if module.running_var is not None else None,
-                    'num_batches_tracked': module.num_batches_tracked.clone() if module.num_batches_tracked is not None else None,
+                    "running_mean": module.running_mean.clone()
+                    if module.running_mean is not None
+                    else None,
+                    "running_var": module.running_var.clone()
+                    if module.running_var is not None
+                    else None,
+                    "num_batches_tracked": module.num_batches_tracked.clone()
+                    if module.num_batches_tracked is not None
+                    else None,
                 }
 
     def _reset_bn_stats(self):
         import torch
+
         for name, module in self.model.named_modules():
             if isinstance(module, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)):
                 if module.running_mean is not None:
@@ -463,16 +474,17 @@ class TestTimeAdaptation:
 
     def _restore_bn_stats(self):
         import torch
+
         for name, module in self.model.named_modules():
             if isinstance(module, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)):
                 if name in self._original_bn_state:
                     state = self._original_bn_state[name]
-                    if state['running_mean'] is not None:
-                        module.running_mean.copy_(state['running_mean'])
-                    if state['running_var'] is not None:
-                        module.running_var.copy_(state['running_var'])
-                    if state['num_batches_tracked'] is not None:
-                        module.num_batches_tracked.copy_(state['num_batches_tracked'])
+                    if state["running_mean"] is not None:
+                        module.running_mean.copy_(state["running_mean"])
+                    if state["running_var"] is not None:
+                        module.running_var.copy_(state["running_var"])
+                    if state["num_batches_tracked"] is not None:
+                        module.num_batches_tracked.copy_(state["num_batches_tracked"])
 
     def should_adapt(self) -> bool:
         return self.drift_detector.is_in_cooldown()
@@ -494,7 +506,7 @@ class TestTimeAdaptation:
         # Run forward passes to update BN running stats
         with torch.no_grad():
             for i in range(min(self.adapt_steps, recent_windows.size(0))):
-                x = recent_windows[i:i+1]
+                x = recent_windows[i : i + 1]
                 _ = self.model(x, edge_index)
 
         self.model.eval()

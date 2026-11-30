@@ -161,7 +161,11 @@ def main() -> None:
     parser.add_argument("--sta-contrastive-warmup", type=int, default=0)
     parser.add_argument("--rcaeval-root", type=str, default="rcaeval")
     parser.add_argument("--max-cases", type=int, default=None)
-    parser.add_argument("--output-json", type=str, default="rca_pipeline/validation_runs/ablation_temporal_real.json")
+    parser.add_argument(
+        "--output-json",
+        type=str,
+        default="rca_pipeline/validation_runs/ablation_temporal_real.json",
+    )
     args = parser.parse_args()
 
     results = run(args)

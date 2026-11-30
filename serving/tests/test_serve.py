@@ -87,13 +87,23 @@ def test_endpoints_503_when_bundle_missing(serve_module):
 
 def test_predict_realigns_named_services(client):
     window = np.random.RandomState(0).randn(len(NODE_NAMES), F, W)
-    ref = client.post("/predict", json={"window": window.tolist(), "services": NODE_NAMES, "top_k": 4})
+    ref = client.post(
+        "/predict", json={"window": window.tolist(), "services": NODE_NAMES, "top_k": 4}
+    )
     assert ref.status_code == 200
     perm = [2, 0, 3, 1]
-    shuffled = client.post("/predict", json={
-        "window": window[perm].tolist(), "services": [NODE_NAMES[i] for i in perm], "top_k": 4})
+    shuffled = client.post(
+        "/predict",
+        json={
+            "window": window[perm].tolist(),
+            "services": [NODE_NAMES[i] for i in perm],
+            "top_k": 4,
+        },
+    )
     assert shuffled.status_code == 200
-    assert [c["service"] for c in shuffled.json()["candidates"]] == [c["service"] for c in ref.json()["candidates"]]
+    assert [c["service"] for c in shuffled.json()["candidates"]] == [
+        c["service"] for c in ref.json()["candidates"]
+    ]
 
 
 def test_predict_rejects_unknown_services(client):
@@ -107,8 +117,10 @@ def test_default_model_ranks_metrics(serve_module, monkeypatch):
     monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
     monkeypatch.setattr(serve_module, "_BUNDLE", None)
     monkeypatch.setattr(serve_module, "_RANKER", None)
-    payload = {"metrics": {"time": [0, 1, 2, 3], "cart_cpu": [0, 0, 3, 5],
-                           "orders_cpu": [1, 1, 1, 1]}, "inject_time": 2}
+    payload = {
+        "metrics": {"time": [0, 1, 2, 3], "cart_cpu": [0, 0, 3, 5], "orders_cpu": [1, 1, 1, 1]},
+        "inject_time": 2,
+    }
     with TestClient(serve_module.app) as client:
         assert client.get("/ready").json() == {"status": "ready"}
         assert client.get("/info").json()["request"] == "metrics"

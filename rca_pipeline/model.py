@@ -262,7 +262,9 @@ class SpatioTemporalRCA(nn.Module):
             # Masked Global Pooling: z_graph = sum(mask * h_spatial, dim=nodes)
             z_graph = (mask * h_spatial_batched).sum(dim=1)  # [batch, hidden_dim]
         else:
-            probs = torch.ones(batch_size, self.num_nodes, 1, device=h_spatial.device) / self.num_nodes
+            probs = (
+                torch.ones(batch_size, self.num_nodes, 1, device=h_spatial.device) / self.num_nodes
+            )
             # Without GIB: simple mean pool over nodes
             z_graph = h_spatial_batched.mean(dim=1)  # [batch, hidden_dim]
 

@@ -34,11 +34,12 @@ def load_model(checkpoint_path: str, hidden_dim: int = 32) -> Tuple[SpatioTempor
     try:
         checkpoint = torch.load(checkpoint_path, weights_only=False, map_location="cpu")
         # Read dimensions from checkpoint
-        num_features = checkpoint.get('num_features',
-            checkpoint['model_state_dict']['temporal_block.conv1.weight'].size(1))
-        hd = checkpoint.get('hidden_dim', hidden_dim)
-        num_nodes = checkpoint.get('num_nodes', 5)
-        use_gib = checkpoint.get('use_gib', True)
+        num_features = checkpoint.get(
+            "num_features", checkpoint["model_state_dict"]["temporal_block.conv1.weight"].size(1)
+        )
+        hd = checkpoint.get("hidden_dim", hidden_dim)
+        num_nodes = checkpoint.get("num_nodes", 5)
+        use_gib = checkpoint.get("use_gib", True)
         model = SpatioTemporalRCA(num_features=num_features, hidden_dim=hd, num_nodes=num_nodes)
         model.load_state_dict(checkpoint["model_state_dict"])
         logger.info(
@@ -61,8 +62,13 @@ def load_windows(dataset_path: str) -> Tuple[List[Data], Dict[int, str]]:
     try:
         windows, node_names = load_dataset_payload(dataset_path)
         node_idx_names: Dict[int, str] = {i: name for i, name in enumerate(node_names)}
-        logger.info("Loaded %d windows from %s (%d nodes: %s)",
-                    len(windows), dataset_path, len(node_idx_names), list(node_idx_names.values()))
+        logger.info(
+            "Loaded %d windows from %s (%d nodes: %s)",
+            len(windows),
+            dataset_path,
+            len(node_idx_names),
+            list(node_idx_names.values()),
+        )
         return windows, node_idx_names
     except Exception as e:
         logger.error("Failed to load dataset: %s", e)
@@ -145,7 +151,9 @@ def run_inference(
     # Select anomalous windows explicitly by label (y==1)
     anomaly_windows = [w for w in windows if w.y is not None and w.y.item() == 1]
     if not anomaly_windows:
-        logger.warning("No windows with y==1 found; falling back to the last %d windows.", num_windows)
+        logger.warning(
+            "No windows with y==1 found; falling back to the last %d windows.", num_windows
+        )
         anomaly_windows = windows[-num_windows:]
     else:
         anomaly_windows = anomaly_windows[-num_windows:]
@@ -160,7 +168,7 @@ def run_inference(
     with torch.no_grad():
         global_idx = 0
         for start in range(0, len(anomaly_windows), batch_size):
-            xb = X[start:start + batch_size]
+            xb = X[start : start + batch_size]
             _, _, h_spatial = model(xb, edge_index)
             if use_gib:
                 logits = model.gib_logits(h_spatial)
@@ -201,16 +209,22 @@ def run_inference(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="RCA Inference -- Identify root cause nodes.")
     parser.add_argument(
-        "--checkpoint", type=str, default="checkpoints/stgcn_rca_final.pt",
+        "--checkpoint",
+        type=str,
+        default="checkpoints/stgcn_rca_final.pt",
         help="Path to the trained model checkpoint.",
     )
     parser.add_argument(
-        "--dataset", type=str, default="dataset_windows.pt",
+        "--dataset",
+        type=str,
+        default="dataset_windows.pt",
         help="Path to the windowed dataset .pt file.",
     )
     parser.add_argument("--hidden-dim", type=int, default=32)
     parser.add_argument(
-        "--num-windows", type=int, default=5,
+        "--num-windows",
+        type=int,
+        default=5,
         help="Number of anomalous windows to analyze.",
     )
     parser.add_argument("--batch-size", type=int, default=256)

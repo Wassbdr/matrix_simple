@@ -36,27 +36,40 @@ def load_model(checkpoint_path: str) -> Tuple[SpatioTemporalRCA, bool]:
     """Loads a trained model from a checkpoint file.
     Returns the model and the use_gib flag stored at training time."""
     checkpoint = torch.load(checkpoint_path, weights_only=False, map_location="cpu")
-    num_features = checkpoint.get('num_features',
-        checkpoint['model_state_dict']['temporal_block.conv1.weight'].size(1))
-    hidden_dim = checkpoint.get('hidden_dim',
-        checkpoint['model_state_dict']['temporal_block.conv1.weight'].size(0))
-    num_nodes = checkpoint.get('num_nodes', 5)
-    use_gib = checkpoint.get('use_gib', True)
+    num_features = checkpoint.get(
+        "num_features", checkpoint["model_state_dict"]["temporal_block.conv1.weight"].size(1)
+    )
+    hidden_dim = checkpoint.get(
+        "hidden_dim", checkpoint["model_state_dict"]["temporal_block.conv1.weight"].size(0)
+    )
+    num_nodes = checkpoint.get("num_nodes", 5)
+    use_gib = checkpoint.get("use_gib", True)
 
     model = SpatioTemporalRCA(num_features=num_features, hidden_dim=hidden_dim, num_nodes=num_nodes)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
-    logger.info("Loaded checkpoint from %s (features=%d, hidden=%d, nodes=%d, use_gib=%s)",
-                checkpoint_path, num_features, hidden_dim, num_nodes, use_gib)
+    logger.info(
+        "Loaded checkpoint from %s (features=%d, hidden=%d, nodes=%d, use_gib=%s)",
+        checkpoint_path,
+        num_features,
+        hidden_dim,
+        num_nodes,
+        use_gib,
+    )
     return model, use_gib
 
 
 def get_anomalies(dataset, name_to_idx):
     """Extract anomalous windows with valid root cause labels."""
-    return [d for d in dataset
-            if d.y is not None and d.y.item() == 1
-            and hasattr(d, 'root_cause') and len(d.root_cause) > 0
-            and d.root_cause[0] in name_to_idx]
+    return [
+        d
+        for d in dataset
+        if d.y is not None
+        and d.y.item() == 1
+        and hasattr(d, "root_cause")
+        and len(d.root_cause) > 0
+        and d.root_cause[0] in name_to_idx
+    ]
 
 
 def evaluate(
@@ -104,7 +117,9 @@ def evaluate(
 
     # Predict root cause for each test window
     y_true, y_pred = [], []
-    same_topology = all(torch.equal(d.edge_index, test_anomalies[0].edge_index) for d in test_anomalies)
+    same_topology = all(
+        torch.equal(d.edge_index, test_anomalies[0].edge_index) for d in test_anomalies
+    )
 
     with torch.no_grad():
         if same_topology:
@@ -113,7 +128,7 @@ def evaluate(
             edge_index = test_anomalies[0].edge_index.to(device)
 
             for start in range(0, len(test_anomalies), batch_size):
-                xb = X_test[start:start + batch_size]
+                xb = X_test[start : start + batch_size]
                 _, _, h_spatial = model(xb, edge_index)
                 if use_gib:
                     logits = model.gib_logits(h_spatial)
@@ -134,9 +149,9 @@ def evaluate(
                 y_pred.append(int(logits.argmax(dim=1).item()))
 
     # Compute metrics
-    p = precision_score(y_true, y_pred, average='weighted', zero_division=0)
-    r = recall_score(y_true, y_pred, average='weighted', zero_division=0)
-    f1 = f1_score(y_true, y_pred, average='weighted', zero_division=0)
+    p = precision_score(y_true, y_pred, average="weighted", zero_division=0)
+    r = recall_score(y_true, y_pred, average="weighted", zero_division=0)
+    f1 = f1_score(y_true, y_pred, average="weighted", zero_division=0)
 
     # Display results
     logger.info("=" * 60)
@@ -161,7 +176,7 @@ def evaluate(
     with torch.no_grad():
         if same_topology:
             for start in range(0, len(test_anomalies), batch_size):
-                xb = X_test[start:start + batch_size]
+                xb = X_test[start : start + batch_size]
                 _, _, h = model(xb, edge_index)
                 lo = model.gib_logits(h) if use_gib else model.classify_root_cause(h)
                 for i in range(lo.size(0)):
@@ -175,9 +190,15 @@ def evaluate(
                 y_logits_list.append(lo[0].cpu().numpy())
 
     rca_metrics = RCAEvalMetrics().compute(y_true, y_logits_list)
-    logger.info("RCAEval: Avg@1=%.4f  Avg@3=%.4f  Avg@5=%.4f  MRR=%.4f  NDCG@3=%.4f  NDCG@5=%.4f",
-                rca_metrics["avg1"], rca_metrics["avg3"], rca_metrics["avg5"],
-                rca_metrics["mrr"], rca_metrics["ndcg3"], rca_metrics["ndcg5"])
+    logger.info(
+        "RCAEval: Avg@1=%.4f  Avg@3=%.4f  Avg@5=%.4f  MRR=%.4f  NDCG@3=%.4f  NDCG@5=%.4f",
+        rca_metrics["avg1"],
+        rca_metrics["avg3"],
+        rca_metrics["avg5"],
+        rca_metrics["mrr"],
+        rca_metrics["ndcg3"],
+        rca_metrics["ndcg5"],
+    )
 
     # ----- Metrics split by failure type -----
     split = split_logits_by_failure_type(test_anomalies, y_true, y_logits_list)
@@ -194,7 +215,9 @@ def evaluate(
             )
 
     if split["other"]["y_true"]:
-        out["other"] = RCAEvalMetrics().compute(split["other"]["y_true"], split["other"]["y_logits"])
+        out["other"] = RCAEvalMetrics().compute(
+            split["other"]["y_true"], split["other"]["y_logits"]
+        )
         logger.info(
             "Other    failures: Avg@1=%.4f  MRR=%.4f  (n=%d)",
             out["other"]["avg1"],
@@ -215,37 +238,52 @@ def evaluate(
             t0 = time.perf_counter()
             _ = model(x, ei)
             latencies.append(time.perf_counter() - t0)
-    logger.info("Latency (100 samples): mean=%.2f ms, std=%.2f ms",
-                np.mean(latencies)*1000, np.std(latencies)*1000)
+    logger.info(
+        "Latency (100 samples): mean=%.2f ms, std=%.2f ms",
+        np.mean(latencies) * 1000,
+        np.std(latencies) * 1000,
+    )
 
     # ----- JSON export -----
     json_path = checkpoint_path.replace(".pt", "_eval.json")
-    json.dump({
-        "precision": float(p), "recall": float(r), "f1": float(f1),
-        "rcaeval": rca_metrics,
-        "hard_rcaeval": out.get("hard"),
-        "gray_rcaeval": out.get("gray"),
-        "cascade_rcaeval": out.get("cascade"),
-        "other_rcaeval": out.get("other"),
-        "gray_ratio": gray_ratio,
-        "n_test": len(test_anomalies),
-        "mean_latency_ms": float(np.mean(latencies)*1000),
-    }, open(json_path, "w"), indent=2)
+    json.dump(
+        {
+            "precision": float(p),
+            "recall": float(r),
+            "f1": float(f1),
+            "rcaeval": rca_metrics,
+            "hard_rcaeval": out.get("hard"),
+            "gray_rcaeval": out.get("gray"),
+            "cascade_rcaeval": out.get("cascade"),
+            "other_rcaeval": out.get("other"),
+            "gray_ratio": gray_ratio,
+            "n_test": len(test_anomalies),
+            "mean_latency_ms": float(np.mean(latencies) * 1000),
+        },
+        open(json_path, "w"),
+        indent=2,
+    )
     logger.info("Results saved to %s", json_path)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate RCA model against ground truth.")
     parser.add_argument(
-        "--checkpoint", type=str, default="checkpoints/stgcn_rca_final.pt",
+        "--checkpoint",
+        type=str,
+        default="checkpoints/stgcn_rca_final.pt",
         help="Path to the trained model checkpoint.",
     )
     parser.add_argument(
-        "--dataset", type=str, default="../dataset_windows.pt",
+        "--dataset",
+        type=str,
+        default="../dataset_windows.pt",
         help="Path to the windowed dataset .pt file.",
     )
     parser.add_argument("--batch-size", type=int, default=256)
-    parser.add_argument("--seed", type=int, default=42, help="Seed for the evaluation split shuffle.")
+    parser.add_argument(
+        "--seed", type=int, default=42, help="Seed for the evaluation split shuffle."
+    )
     args = parser.parse_args()
 
     evaluate(

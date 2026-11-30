@@ -67,16 +67,16 @@ from rca_pipeline.metrics_rcaeval import RCAEvalMetrics
 
 REGRESSION_REFERENCE_TOP1 = {
     "FullGraphGCN": {20: 0.731, 50: 0.260, 100: 0.253},
-    "LateBN_GIB":   {20: 0.702, 50: 0.273, 100: 0.229},
-    "STA":          {20: 0.300, 50: 0.183, 100: 0.067},
-    "LateBN_GAT":   {20: 0.676, 50: 0.083, 100: 0.188},
+    "LateBN_GIB": {20: 0.702, 50: 0.273, 100: 0.229},
+    "STA": {20: 0.300, 50: 0.183, 100: 0.067},
+    "LateBN_GAT": {20: 0.676, 50: 0.083, 100: 0.188},
 }
 
 REGRESSION_REFERENCE_TOP1_STD = {
     "FullGraphGCN": {20: 0.030, 50: 0.036, 100: 0.033},
-    "LateBN_GIB":   {20: 0.033, 50: 0.029, 100: 0.070},
-    "STA":          {20: 0.122, 50: 0.085, 100: 0.031},
-    "LateBN_GAT":   {20: 0.051, 50: 0.022, 100: 0.044},
+    "LateBN_GIB": {20: 0.033, 50: 0.029, 100: 0.070},
+    "STA": {20: 0.122, 50: 0.085, 100: 0.031},
+    "LateBN_GAT": {20: 0.051, 50: 0.022, 100: 0.044},
 }
 
 
@@ -96,6 +96,7 @@ def _attach_rcaeval(y_true: List[int], y_logits_list) -> Dict[str, float]:
 # =====================================================================
 # Utilities
 # =====================================================================
+
 
 def count_parameters(model):
     return sum(p.numel() for p in model.parameters())
@@ -120,9 +121,14 @@ def get_ranking_metrics(y_true_list, y_pred_logits_list, top_ns=(1, 2, 5)):
 
 
 def get_anomalies(data_list, name_to_idx):
-    return [d for d in data_list
-            if d.y is not None and d.y.item() == 1
-            and hasattr(d, 'root_cause') and d.root_cause[0] in name_to_idx]
+    return [
+        d
+        for d in data_list
+        if d.y is not None
+        and d.y.item() == 1
+        and hasattr(d, "root_cause")
+        and d.root_cause[0] in name_to_idx
+    ]
 
 
 def _sample_to_metric_dict(x_tensor):
@@ -158,6 +164,7 @@ def _apply_drift_filter(data_list, enable_drift=False, delta=0.002, cooldown_ste
 # Normalization
 # =====================================================================
 
+
 def compute_norm_stats(train_data_list):
     """Compute per-feature mean/std on the TRAINING SET ONLY (no data leakage).
     x shape per sample: [N, F, W]. Returns (mean, std) each [1, F, 1].
@@ -178,7 +185,6 @@ def normalize_dataset(data_list, mean, std):
     return data_list
 
 
-
 # EarlyStopping imported from training_utils
 
 
@@ -186,21 +192,25 @@ def normalize_dataset(data_list, mean, std):
 # Baselines
 # =====================================================================
 
+
 class FullGraphGCN(nn.Module):
     """Full-graph GCN baseline (no subgraph selection) -- O(N^2)."""
+
     def __init__(self, num_features, hidden_dim, num_nodes):
         super().__init__()
         self.num_nodes = num_nodes
         self.tc1 = nn.Conv1d(num_features, hidden_dim, 3, padding=1)
         self.tc2 = nn.Conv1d(hidden_dim, hidden_dim, 3, padding=1)
         self.tn = nn.BatchNorm1d(hidden_dim)
-        self.ta = nn.Sequential(nn.Linear(hidden_dim, hidden_dim // 2), nn.Tanh(),
-                                nn.Linear(hidden_dim // 2, 1))
+        self.ta = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim // 2), nn.Tanh(), nn.Linear(hidden_dim // 2, 1)
+        )
         self.g1 = GCNConv(hidden_dim, hidden_dim)
         self.g2 = GCNConv(hidden_dim, hidden_dim)
         self.sn = nn.LayerNorm(hidden_dim)
-        self.sc = nn.Sequential(nn.Linear(hidden_dim, hidden_dim), nn.ReLU(),
-                                nn.Dropout(0.2), nn.Linear(hidden_dim, 1))
+        self.sc = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim), nn.ReLU(), nn.Dropout(0.2), nn.Linear(hidden_dim, 1)
+        )
 
     def forward(self, x, ei):
         if x.dim() == 3:
@@ -227,8 +237,9 @@ class FullGraphGCN(nn.Module):
         return self.sc(h).squeeze(-1)
 
 
-def train_baseline_gcn(train_anom, edge_index, name_to_idx, N, F_, hidden_dim=32,
-                       epochs=150, batch_size=256, seed=42):
+def train_baseline_gcn(
+    train_anom, edge_index, name_to_idx, N, F_, hidden_dim=32, epochs=150, batch_size=256, seed=42
+):
     set_all_seeds(seed)
     model = FullGraphGCN(F_, hidden_dim, N)
     X = torch.stack([d.x for d in train_anom])
@@ -239,7 +250,7 @@ def train_baseline_gcn(train_anom, edge_index, name_to_idx, N, F_, hidden_dim=32
     for _ in range(epochs):
         perm = torch.randperm(len(train_anom))
         for s in range(0, len(train_anom), batch_size):
-            idx = perm[s:s + batch_size]
+            idx = perm[s : s + batch_size]
             opt.zero_grad()
             lo = model(X[idx], edge_index)
             loss = F.cross_entropy(lo, y[idx])
@@ -250,16 +261,20 @@ def train_baseline_gcn(train_anom, edge_index, name_to_idx, N, F_, hidden_dim=32
     return model
 
 
-def train_baseline_mlp(train_anom, name_to_idx, N, hidden_dim=64, epochs=150,
-                       batch_size=256, seed=42):
+def train_baseline_mlp(
+    train_anom, name_to_idx, N, hidden_dim=64, epochs=150, batch_size=256, seed=42
+):
     set_all_seeds(seed)
+
     # Per-node temporal statistics (mean, std, max) instead of raw flatten
     # Reduces input from N*F*W to N*F*3 - much less overfitting
     def extract_features(data_list):
         feats = []
         for d in data_list:
             x = d.x  # [N, F, W]
-            stats = torch.cat([x.mean(dim=-1), x.std(dim=-1), x.max(dim=-1).values], dim=-1)  # [N, F*3]
+            stats = torch.cat(
+                [x.mean(dim=-1), x.std(dim=-1), x.max(dim=-1).values], dim=-1
+            )  # [N, F*3]
             feats.append(stats.flatten())
         return torch.stack(feats)
 
@@ -267,16 +282,22 @@ def train_baseline_mlp(train_anom, name_to_idx, N, hidden_dim=64, epochs=150,
     y = torch.tensor([name_to_idx[d.root_cause[0]] for d in train_anom], dtype=torch.long)
     input_dim = X.size(1)
     model = nn.Sequential(
-        nn.Linear(input_dim, hidden_dim), nn.ReLU(), nn.BatchNorm1d(hidden_dim),
-        nn.Dropout(0.4), nn.Linear(hidden_dim, hidden_dim // 2), nn.ReLU(),
-        nn.Dropout(0.3), nn.Linear(hidden_dim // 2, N))
+        nn.Linear(input_dim, hidden_dim),
+        nn.ReLU(),
+        nn.BatchNorm1d(hidden_dim),
+        nn.Dropout(0.4),
+        nn.Linear(hidden_dim, hidden_dim // 2),
+        nn.ReLU(),
+        nn.Dropout(0.3),
+        nn.Linear(hidden_dim // 2, N),
+    )
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-3)
     sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1e-5)
     model.train()
     for _ in range(epochs):
         perm = torch.randperm(len(train_anom))
         for s in range(0, len(train_anom), batch_size):
-            idx = perm[s:s + batch_size]
+            idx = perm[s : s + batch_size]
             opt.zero_grad()
             loss = F.cross_entropy(model(X[idx]), y[idx])
             loss.backward()
@@ -288,11 +309,16 @@ def train_baseline_mlp(train_anom, name_to_idx, N, hidden_dim=64, epochs=150,
 
 def train_baseline_rf(train_anom, name_to_idx, N, seed=42):
     from sklearn.ensemble import RandomForestClassifier
+
     X = np.array([d.x.numpy().flatten() for d in train_anom])
     y = np.array([name_to_idx[d.root_cause[0]] for d in train_anom])
-    clf = RandomForestClassifier(n_estimators=200, random_state=seed,
-                                 class_weight="balanced", max_depth=20,
-                                 min_samples_leaf=5)
+    clf = RandomForestClassifier(
+        n_estimators=200,
+        random_state=seed,
+        class_weight="balanced",
+        max_depth=20,
+        min_samples_leaf=5,
+    )
     clf.fit(X, y)
     return clf
 
@@ -302,6 +328,7 @@ def train_baseline_rf(train_anom, name_to_idx, N, seed=42):
 # Parallel approach to STA: processes full graph then masks via GIB.
 # Preferred for small/medium topologies where O(N²) is acceptable.
 # =====================================================================
+
 
 def _compute_val_mrr(model, x_val, y_val, ei, device, N, num_features):
     """Compute MRR on validation set for early stopping (higher = better)."""
@@ -345,11 +372,18 @@ def _compute_val_mrr_gat(model, x_val, y_val, ei, device):
 
 
 def train_v1_compact(
-    train_data, node_names, edge_index, device,
+    train_data,
+    node_names,
+    edge_index,
+    device,
     hidden_dim=32,
-    contrastive_epochs=80, supervised_epochs=150,
-    lr=1e-3, batch_size=256,
-    nce_temperature=0.07, beta_max=0.5, warmup_epochs=40,
+    contrastive_epochs=80,
+    supervised_epochs=150,
+    lr=1e-3,
+    batch_size=256,
+    nce_temperature=0.07,
+    beta_max=0.5,
+    warmup_epochs=40,
     patience=75,
     restart_seed_offset=1000,
     edge_weights=None,
@@ -393,15 +427,18 @@ def train_v1_compact(
         target_sparsity = 1.0 / N
 
         model = SpatioTemporalRCA(
-            num_features=num_features, hidden_dim=hidden_dim,
-            num_nodes=N, gib_temperature=1.0,
+            num_features=num_features,
+            hidden_dim=hidden_dim,
+            num_nodes=N,
+            gib_temperature=1.0,
         ).to(device)
 
         # ---- Phase 1: Contrastive + Asymmetric GIB (adaptive beta) ----
         if contrastive_epochs > 0:
             optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
             scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-                optimizer, T_max=contrastive_epochs, eta_min=1e-5)
+                optimizer, T_max=contrastive_epochs, eta_min=1e-5
+            )
             n_h, n_n = x_anchor.size(0), x_negative.size(0)
             temp_start, temp_end = 1.0, 0.3
 
@@ -415,13 +452,14 @@ def train_v1_compact(
                 perm_n = torch.randperm(n_n, device=device)
 
                 for start in range(0, min(n_h, n_n), batch_size):
-                    idx_h = perm_h[start:start + batch_size]
-                    idx_n = perm_n[start:start + batch_size]
+                    idx_h = perm_h[start : start + batch_size]
+                    idx_n = perm_n[start : start + batch_size]
 
                     optimizer.zero_grad()
                     z_a, probs_a, _ = model(x_anchor[idx_h], ei, use_gib=True)
-                    x_pos_aug = augment_positive(x_positive[idx_h], noise_sigma=0.05,
-                                                 jitter_shift=1, feature_mask_ratio=0.1)
+                    x_pos_aug = augment_positive(
+                        x_positive[idx_h], noise_sigma=0.05, jitter_shift=1, feature_mask_ratio=0.1
+                    )
                     z_p, probs_p, _ = model(x_pos_aug, ei, use_gib=True)
                     z_n, probs_n, _ = model(x_negative[idx_n], ei, use_gib=True)
 
@@ -435,13 +473,16 @@ def train_v1_compact(
 
                 scheduler.step()
 
-            print(f"    [V1-Phase1] {contrastive_epochs} epochs done | beta_eff={beta_eff:.4f} | "
-                  f"last_loss={loss.item():.4f}")
+            print(
+                f"    [V1-Phase1] {contrastive_epochs} epochs done | beta_eff={beta_eff:.4f} | "
+                f"last_loss={loss.item():.4f}"
+            )
 
         # ---- Phase 2: Supervised CE on raw GIB logits ----
         x_sup = x_negative
-        y_sup = torch.tensor([name_to_idx[d.root_cause[0]] for d in anomalous],
-                              dtype=torch.long, device=device)
+        y_sup = torch.tensor(
+            [name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device
+        )
         n_sup = x_sup.size(0)
 
         # Deterministic val split (reproducible with current seed)
@@ -456,7 +497,8 @@ def train_v1_compact(
         # Warmup cosine LR
         opt_sup = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
         sch_sup = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
-            opt_sup, T_0=50, T_mult=2, eta_min=1e-5)
+            opt_sup, T_0=50, T_mult=2, eta_min=1e-5
+        )
         # MRR-based early stopping (patience=75)
         es = EarlyStopping(patience=patience)
         cascade_loss_fn = CausalCascadeAwareLoss()
@@ -469,7 +511,7 @@ def train_v1_compact(
             nb = 0
 
             for start in range(0, n_train, batch_size):
-                idx = perm[start:start + batch_size]
+                idx = perm[start : start + batch_size]
                 x_b, y_b = x_train_sup[idx], y_train_sup[idx]
                 B = x_b.size(0)
                 opt_sup.zero_grad()
@@ -503,18 +545,24 @@ def train_v1_compact(
             degen_thresh = max(5.0 / N, 0.05)
             if epoch == 50 and train_acc < degen_thresh and not skip_degenerate_check:
                 # Keep training; use EarlyStopping (MRR patience) only.
-                print(f"    [V1-Phase2] WARNING  Epoch 50 acc={train_acc:.3f} < {degen_thresh:.3f} - "
-                      f"slow/degenerate-looking convergence (no restart).")
+                print(
+                    f"    [V1-Phase2] WARNING  Epoch 50 acc={train_acc:.3f} < {degen_thresh:.3f} - "
+                    f"slow/degenerate-looking convergence (no restart)."
+                )
 
             if epoch % 30 == 0 or epoch == supervised_epochs - 1:
-                print(f"    [V1-Phase2] Ep {epoch:03d}/{supervised_epochs} | "
-                      f"loss={ep_loss/nb:.4f} | acc={train_acc:.4f}")
+                print(
+                    f"    [V1-Phase2] Ep {epoch:03d}/{supervised_epochs} | "
+                    f"loss={ep_loss / nb:.4f} | acc={train_acc:.4f}"
+                )
 
             # MRR-based early stopping
             val_mrr = _compute_val_mrr(model, x_val, y_val, ei, device, N, num_features)
             if es.step(val_mrr, model):
-                print(f"    [V1-Phase2] Early stop at epoch {epoch} "
-                      f"(patience={es.patience}, best_mrr={es.best_mrr:.4f})")
+                print(
+                    f"    [V1-Phase2] Early stop at epoch {epoch} "
+                    f"(patience={es.patience}, best_mrr={es.best_mrr:.4f})"
+                )
                 break
 
         es.restore(model)
@@ -555,10 +603,15 @@ def eval_v1(model, test_anom, edge_index, name_to_idx, device):
 
     tops, mrr = get_ranking_metrics(y_true, y_logits, top_ns=(1, 2, 5))
     out = {
-        "top1": tops[1], "top2": tops[2], "top5": tops[5], "mrr": mrr,
+        "top1": tops[1],
+        "top2": tops[2],
+        "top5": tops[5],
+        "mrr": mrr,
         "mean_latency_ms": np.mean(latencies) * 1000,
         "std_latency_ms": np.std(latencies) * 1000,
-        "params": count_parameters(model), "k": N, "N": N,
+        "params": count_parameters(model),
+        "k": N,
+        "N": N,
     }
     out.update(_attach_rcaeval(y_true, y_logits))
     return out
@@ -568,11 +621,17 @@ def eval_v1(model, test_anom, edge_index, name_to_idx, device):
 # Late Bottleneck GATv2 (no GIB sparsity)
 # =====================================================================
 
+
 def train_gat_compact(
-    train_data, node_names, edge_index, device,
+    train_data,
+    node_names,
+    edge_index,
+    device,
     hidden_dim=32,
-    contrastive_epochs=80, supervised_epochs=150,
-    lr=1e-3, batch_size=256,
+    contrastive_epochs=80,
+    supervised_epochs=150,
+    lr=1e-3,
+    batch_size=256,
     nce_temperature=0.07,
     warmup_epochs=40,
     patience=75,
@@ -600,14 +659,16 @@ def train_gat_compact(
         num_features = x_anchor.size(2)
 
         model = SpatioTemporalRCA_GAT(
-            num_features=num_features, hidden_dim=hidden_dim,
+            num_features=num_features,
+            hidden_dim=hidden_dim,
             num_nodes=N,
         ).to(device)
 
         if contrastive_epochs > 0:
             optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
             scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-                optimizer, T_max=contrastive_epochs, eta_min=1e-5)
+                optimizer, T_max=contrastive_epochs, eta_min=1e-5
+            )
             n_h, n_n = x_anchor.size(0), x_negative.size(0)
 
             for epoch in range(contrastive_epochs):
@@ -616,14 +677,16 @@ def train_gat_compact(
                 perm_n = torch.randperm(n_n, device=device)
 
                 for start in range(0, min(n_h, n_n), batch_size):
-                    idx_h = perm_h[start:start + batch_size]
-                    idx_n = perm_n[start:start + batch_size]
+                    idx_h = perm_h[start : start + batch_size]
+                    idx_n = perm_n[start : start + batch_size]
 
                     optimizer.zero_grad()
                     _, _, h_a = model(x_anchor[idx_h], ei)
                     x_pos_aug = augment_positive(
-                        x_positive[idx_h], noise_sigma=0.05,
-                        jitter_shift=1, feature_mask_ratio=0.1,
+                        x_positive[idx_h],
+                        noise_sigma=0.05,
+                        jitter_shift=1,
+                        feature_mask_ratio=0.1,
                     )
                     _, _, h_p = model(x_pos_aug, ei)
                     _, _, h_n = model(x_negative[idx_n], ei)
@@ -640,12 +703,15 @@ def train_gat_compact(
                 scheduler.step()
 
             if contrastive_epochs > 0:
-                print(f"    [GAT-Phase1] {contrastive_epochs} contrastive epochs done | last_nce={l_nce.item():.4f}")
+                print(
+                    f"    [GAT-Phase1] {contrastive_epochs} contrastive epochs done | last_nce={l_nce.item():.4f}"
+                )
 
         x_sup = x_negative
         y_sup = torch.tensor(
             [name_to_idx[d.root_cause[0]] for d in anomalous],
-            dtype=torch.long, device=device,
+            dtype=torch.long,
+            device=device,
         )
         n_sup = x_sup.size(0)
         perm_split = torch.randperm(n_sup, device=device)
@@ -658,7 +724,8 @@ def train_gat_compact(
 
         opt_sup = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
         sch_sup = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
-            opt_sup, T_0=50, T_mult=2, eta_min=1e-5)
+            opt_sup, T_0=50, T_mult=2, eta_min=1e-5
+        )
         es = EarlyStopping(patience=patience)
         cascade_loss_fn = CausalCascadeAwareLoss()
         ew = edge_weights.to(device) if edge_weights is not None else None
@@ -670,7 +737,7 @@ def train_gat_compact(
             nb = 0
 
             for start in range(0, n_train, batch_size):
-                idx = perm[start:start + batch_size]
+                idx = perm[start : start + batch_size]
                 x_b, y_b = x_train_sup[idx], y_train_sup[idx]
                 B = x_b.size(0)
                 opt_sup.zero_grad()
@@ -692,17 +759,23 @@ def train_gat_compact(
             degen_thresh = max(5.0 / N, 0.05)
             if epoch == 50 and train_acc < degen_thresh and not skip_degenerate_check:
                 # Keep training; use EarlyStopping (MRR patience) only.
-                print(f"    [GAT-Phase2] WARNING  Epoch 50 acc={train_acc:.3f} < {degen_thresh:.3f} - "
-                      f"slow/degenerate-looking convergence (no restart).")
+                print(
+                    f"    [GAT-Phase2] WARNING  Epoch 50 acc={train_acc:.3f} < {degen_thresh:.3f} - "
+                    f"slow/degenerate-looking convergence (no restart)."
+                )
 
             if epoch % 30 == 0 or epoch == supervised_epochs - 1:
-                print(f"    [GAT-Phase2] Ep {epoch:03d}/{supervised_epochs} | "
-                      f"loss={ep_loss/nb:.4f} | acc={train_acc:.4f}")
+                print(
+                    f"    [GAT-Phase2] Ep {epoch:03d}/{supervised_epochs} | "
+                    f"loss={ep_loss / nb:.4f} | acc={train_acc:.4f}"
+                )
 
             val_mrr = _compute_val_mrr_gat(model, x_val, y_val, ei, device)
             if es.step(val_mrr, model):
-                print(f"    [GAT-Phase2] Early stop at epoch {epoch} "
-                      f"(patience={es.patience}, best_mrr={es.best_mrr:.4f})")
+                print(
+                    f"    [GAT-Phase2] Early stop at epoch {epoch} "
+                    f"(patience={es.patience}, best_mrr={es.best_mrr:.4f})"
+                )
                 break
 
         es.restore(model)
@@ -736,10 +809,15 @@ def eval_gat(model, test_anom, edge_index, name_to_idx, device):
 
     tops, mrr = get_ranking_metrics(y_true, y_logits, top_ns=(1, 2, 5))
     out = {
-        "top1": tops[1], "top2": tops[2], "top5": tops[5], "mrr": mrr,
+        "top1": tops[1],
+        "top2": tops[2],
+        "top5": tops[5],
+        "mrr": mrr,
         "mean_latency_ms": np.mean(latencies) * 1000,
         "std_latency_ms": np.std(latencies) * 1000,
-        "params": count_parameters(model), "k": N, "N": N,
+        "params": count_parameters(model),
+        "k": N,
+        "N": N,
     }
     out.update(_attach_rcaeval(y_true, y_logits))
     return out
@@ -749,11 +827,18 @@ def eval_gat(model, test_anom, edge_index, name_to_idx, device):
 # STA Training (compact -- both phases)
 # =====================================================================
 
+
 def train_sta_compact(
-    train_data, node_names, edge_index, device,
-    hidden_dim=32, k=None,  # None = auto via get_optimal_k(N)
-    warmup_epochs=20, supervised_epochs=150,
-    lr=1e-3, batch_size=256,
+    train_data,
+    node_names,
+    edge_index,
+    device,
+    hidden_dim=32,
+    k=None,  # None = auto via get_optimal_k(N)
+    warmup_epochs=20,
+    supervised_epochs=150,
+    lr=1e-3,
+    batch_size=256,
     nce_temperature=0.07,
     k_anneal_epochs=60,
     skip_degenerate_check=False,
@@ -796,9 +881,13 @@ def train_sta_compact(
     num_features = x_anchor.size(2)
 
     model = SelectThenAnalyze(
-        num_features=num_features, hidden_dim=hidden_dim,
-        num_nodes=N, k=k, gib_temperature=1.0,
-        selector_type=selector_type, temporal_encoder=temporal_encoder,
+        num_features=num_features,
+        hidden_dim=hidden_dim,
+        num_nodes=N,
+        k=k,
+        gib_temperature=1.0,
+        selector_type=selector_type,
+        temporal_encoder=temporal_encoder,
     ).to(device)
 
     # ---- Phase 1: Contrastive warmup (InfoNCE on Z_subgraph + variational GIB) ----
@@ -815,22 +904,29 @@ def train_sta_compact(
             perm_n = torch.randperm(n_n, device=device)
 
             for start in range(0, min(n_h, n_n), batch_size):
-                idx_h = perm_h[start:start + batch_size]
-                idx_n = perm_n[start:start + batch_size]
+                idx_h = perm_h[start : start + batch_size]
+                idx_n = perm_n[start : start + batch_size]
                 B_h, B_n = idx_h.size(0), idx_n.size(0)
 
                 optimizer.zero_grad()
 
                 # Full forward - InfoNCE guided by mask-weighted embeddings
                 _, M_a, _, _ = model(x_anchor[idx_h], ei)
-                x_pos_aug = augment_positive(x_positive[idx_h], noise_sigma=0.05,
-                                             jitter_shift=1, feature_mask_ratio=0.1)
+                x_pos_aug = augment_positive(
+                    x_positive[idx_h], noise_sigma=0.05, jitter_shift=1, feature_mask_ratio=0.1
+                )
                 _, M_p, _, _ = model(x_pos_aug, ei)
                 _, M_n, _, _ = model(x_negative[idx_n], ei)
 
-                h_a_all = model.light_encoder(x_anchor[idx_h].view(B_h * N, num_features, -1)).view(B_h, N, -1)
-                h_p_all = model.light_encoder(x_pos_aug.view(B_h * N, num_features, -1)).view(B_h, N, -1)
-                h_n_all = model.light_encoder(x_negative[idx_n].view(B_n * N, num_features, -1)).view(B_n, N, -1)
+                h_a_all = model.light_encoder(x_anchor[idx_h].view(B_h * N, num_features, -1)).view(
+                    B_h, N, -1
+                )
+                h_p_all = model.light_encoder(x_pos_aug.view(B_h * N, num_features, -1)).view(
+                    B_h, N, -1
+                )
+                h_n_all = model.light_encoder(
+                    x_negative[idx_n].view(B_n * N, num_features, -1)
+                ).view(B_n, N, -1)
 
                 if mask_weighted_nce:
                     z_a = (h_a_all * M_a.unsqueeze(-1)).sum(1) / (M_a.sum(1, keepdim=True) + 1e-8)
@@ -857,7 +953,9 @@ def train_sta_compact(
 
     # ---- Phase 2: Supervised with k-annealing ----
     x_sup = x_negative
-    y_sup = torch.tensor([name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device)
+    y_sup = torch.tensor(
+        [name_to_idx[d.root_cause[0]] for d in anomalous], dtype=torch.long, device=device
+    )
     n_sup = x_sup.size(0)
 
     # Hold out 5% for early stopping validation
@@ -872,7 +970,8 @@ def train_sta_compact(
     # Full LR for all parameters (encoder needs to adapt fully for node selection)
     opt_sup = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     sch_sup = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
-        opt_sup, T_0=50, T_mult=2, eta_min=1e-5)
+        opt_sup, T_0=50, T_mult=2, eta_min=1e-5
+    )
     # MRR-based early stopping (patience=75)
     es = EarlyStopping(patience=75)
 
@@ -900,7 +999,7 @@ def train_sta_compact(
         nb = 0
 
         for start in range(0, n_train_sta, batch_size):
-            idx = perm[start:start + batch_size]
+            idx = perm[start : start + batch_size]
             x_b, y_b = x_train_sta[idx], y_train_sta[idx]
             opt_sup.zero_grad()
 
@@ -932,12 +1031,16 @@ def train_sta_compact(
 
         degen_thresh = max(5.0 / N, 0.05)
         if epoch == 50 and train_acc < degen_thresh and not skip_degenerate_check:
-            print(f"    [STA-Phase2] WARNING  Epoch 50 acc={train_acc:.3f} < {degen_thresh:.3f} - "
-                  f"slow/degenerate-looking convergence (no restart).")
+            print(
+                f"    [STA-Phase2] WARNING  Epoch 50 acc={train_acc:.3f} < {degen_thresh:.3f} - "
+                f"slow/degenerate-looking convergence (no restart)."
+            )
 
         if epoch % 30 == 0 or epoch == supervised_epochs - 1:
-            print(f"    [Phase2] Ep {epoch:03d}/{supervised_epochs} | loss={ep_loss/nb:.4f} | "
-                  f"acc={train_acc:.4f} | RC-in-top-{k_cur}={ep_selected/n_train_sta:.4f} | k={k_cur}")
+            print(
+                f"    [Phase2] Ep {epoch:03d}/{supervised_epochs} | loss={ep_loss / nb:.4f} | "
+                f"acc={train_acc:.4f} | RC-in-top-{k_cur}={ep_selected / n_train_sta:.4f} | k={k_cur}"
+            )
 
         # MRR-based early stopping (starts after k-annealing to ensure stable k)
         if epoch >= k_anneal_epochs:
@@ -954,8 +1057,10 @@ def train_sta_compact(
                     val_mrr += 1.0 / rk
                 val_mrr /= len(y_val_np)
             if es.step(val_mrr, model):
-                print(f"    [Phase2] Early stop at epoch {epoch} "
-                      f"(patience={es.patience}, best_mrr={es.best_mrr:.4f})")
+                print(
+                    f"    [Phase2] Early stop at epoch {epoch} "
+                    f"(patience={es.patience}, best_mrr={es.best_mrr:.4f})"
+                )
                 break
 
     # Reset to target k for inference
@@ -968,6 +1073,7 @@ def train_sta_compact(
 # =====================================================================
 # Evaluation
 # =====================================================================
+
 
 def eval_sta(model, test_anom, edge_index, name_to_idx, device):
     """Evaluate STA model -- returns metrics dict."""
@@ -1011,15 +1117,21 @@ def eval_sta(model, test_anom, edge_index, name_to_idx, device):
     tops, mrr = get_ranking_metrics(y_true, y_logits_combined, top_ns=(1, 2, 5))
     tops_sel, mrr_sel = get_ranking_metrics(y_true, y_logits_selector, top_ns=(1, 2, 5))
     out = {
-        "top1": tops[1], "top2": tops[2], "top5": tops[5], "mrr": mrr,
-        "sel_top1": tops_sel[1], "sel_top2": tops_sel[2], "sel_top5": tops_sel[5],
+        "top1": tops[1],
+        "top2": tops[2],
+        "top5": tops[5],
+        "mrr": mrr,
+        "sel_top1": tops_sel[1],
+        "sel_top2": tops_sel[2],
+        "sel_top5": tops_sel[5],
         "sel_mrr": mrr_sel,
         "selection_rate": selection_hits / len(y_true),
         "n_test": len(y_true),
         "mean_latency_ms": np.mean(latencies) * 1000,
         "std_latency_ms": np.std(latencies) * 1000,
         "params": count_parameters(model),
-        "k": k, "N": N,
+        "k": k,
+        "N": N,
     }
     out.update(_attach_rcaeval(y_true, y_logits_combined))
     split = split_logits_by_failure_type(test_anom, y_true, y_logits_combined)
@@ -1052,10 +1164,15 @@ def eval_gcn_baseline(model, test_anom, edge_index, name_to_idx, N):
             y_logits.append(lo[0].cpu().numpy())
     tops, mrr = get_ranking_metrics(y_true, y_logits, top_ns=(1, 2, 5))
     out = {
-        "top1": tops[1], "top2": tops[2], "top5": tops[5], "mrr": mrr,
+        "top1": tops[1],
+        "top2": tops[2],
+        "top5": tops[5],
+        "mrr": mrr,
         "mean_latency_ms": np.mean(latencies) * 1000,
         "std_latency_ms": np.std(latencies) * 1000,
-        "params": count_parameters(model), "k": N, "N": N,
+        "params": count_parameters(model),
+        "k": N,
+        "N": N,
     }
     out.update(_attach_rcaeval(y_true, y_logits))
     return out
@@ -1080,7 +1197,13 @@ def eval_mlp_baseline(model, test_anom, name_to_idx, N):
             y_true.append(name_to_idx[data.root_cause[0]])
             y_logits.append(lo[0].cpu().numpy())
     tops, mrr = get_ranking_metrics(y_true, y_logits, top_ns=(1, 2, 5))
-    out = {"top1": tops[1], "top2": tops[2], "top5": tops[5], "mrr": mrr, "params": count_parameters(model)}
+    out = {
+        "top1": tops[1],
+        "top2": tops[2],
+        "top5": tops[5],
+        "mrr": mrr,
+        "params": count_parameters(model),
+    }
     out.update(_attach_rcaeval(y_true, y_logits))
     return out
 
@@ -1103,6 +1226,7 @@ def eval_rf_baseline(clf, test_anom, name_to_idx, N):
 # Printing
 # =====================================================================
 
+
 def print_header(title, char="=", width=110):
     print(f"\n{char * width}")
     print(f"  {title}")
@@ -1116,13 +1240,13 @@ def print_results_table(results: Dict[str, dict], title: str):
     has_std = any("top1_std" in v for v in results.values() if v)
 
     hdr = f"  {'MODEL':<38} | {'TOP-1':>7} | {'TOP-2':>7} | {'TOP-5':>7} | {'MRR':>7}"
-    sep = f"  {'-'*38}-+-{'-'*7}-+-{'-'*7}-+-{'-'*7}-+-{'-'*7}"
+    sep = f"  {'-' * 38}-+-{'-' * 7}-+-{'-' * 7}-+-{'-' * 7}-+-{'-' * 7}"
     if has_sel:
         hdr += f" | {'SEL%':>7}"
-        sep += f"-+-{'-'*7}"
+        sep += f"-+-{'-' * 7}"
     if has_lat:
         hdr += f" | {'LAT(ms)':>9} | {'PARAMS':>9}"
-        sep += f"-+-{'-'*9}-+-{'-'*9}"
+        sep += f"-+-{'-' * 9}-+-{'-' * 9}"
     print(hdr)
     print(sep)
 
@@ -1131,15 +1255,23 @@ def print_results_table(results: Dict[str, dict], title: str):
             print(f"  {name:<38} | {'N/A':>7}")
             continue
         if m.get("missing_runs") or m.get("top1") is None:
-            print(f"  {name:<38} | {'N/A':>7} | {'N/A':>7} | {'N/A':>7} | {'N/A':>7}"
-                  + (f" | {'N/A':>7}" if has_sel else "")
-                  + (f" | {'N/A':>9} | {'-':>9}" if has_lat else ""))
+            print(
+                f"  {name:<38} | {'N/A':>7} | {'N/A':>7} | {'N/A':>7} | {'N/A':>7}"
+                + (f" | {'N/A':>7}" if has_sel else "")
+                + (f" | {'N/A':>9} | {'-':>9}" if has_lat else "")
+            )
             continue
         if has_std and "top1_std" in m:
-            row = (f"  {name:<38} | {m['top1']:.4f}" + (f"\u00b1{m['top1_std']:.3f}" if m.get('top1_std') else "") +
-                   f" | {m['top2']:.4f}" + (f"\u00b1{m['top2_std']:.3f}" if m.get('top2_std') else "") +
-                   f" | {m['top5']:.4f}" + (f"\u00b1{m['top5_std']:.3f}" if m.get('top5_std') else "") +
-                   f" | {m['mrr']:.4f}" + (f"\u00b1{m['mrr_std']:.3f}" if m.get('mrr_std') else ""))
+            row = (
+                f"  {name:<38} | {m['top1']:.4f}"
+                + (f"\u00b1{m['top1_std']:.3f}" if m.get("top1_std") else "")
+                + f" | {m['top2']:.4f}"
+                + (f"\u00b1{m['top2_std']:.3f}" if m.get("top2_std") else "")
+                + f" | {m['top5']:.4f}"
+                + (f"\u00b1{m['top5_std']:.3f}" if m.get("top5_std") else "")
+                + f" | {m['mrr']:.4f}"
+                + (f"\u00b1{m['mrr_std']:.3f}" if m.get("mrr_std") else "")
+            )
         else:
             row = f"  {name:<38} | {m['top1']:>7.4f} | {m['top2']:>7.4f} | {m['top5']:>7.4f} | {m['mrr']:>7.4f}"
         if has_sel:
@@ -1150,17 +1282,21 @@ def print_results_table(results: Dict[str, dict], title: str):
             par = m.get("params", 0)
             row += f" | {lat:>9.2f} | {par:>9,}"
         print(row)
-    print(f"  {'-'*38}-+-{'-'*7}-+-{'-'*7}-+-{'-'*7}-+-{'-'*7}")
+    print(f"  {'-' * 38}-+-{'-' * 7}-+-{'-' * 7}-+-{'-' * 7}-+-{'-' * 7}")
 
 
 def print_latency_scaling(scaling_results):
     print_header("LATENCY SCALING ANALYSIS: O(N^2) vs O(k^2)")
-    print(f"  {'N':>5} | {'k':>5} | {'STA (ms)':>10} | {'FullGCN (ms)':>12} | {'Speedup':>8} | {'Node reduction':>15}")
-    print(f"  {'-'*5}-+-{'-'*5}-+-{'-'*10}-+-{'-'*12}-+-{'-'*8}-+-{'-'*15}")
+    print(
+        f"  {'N':>5} | {'k':>5} | {'STA (ms)':>10} | {'FullGCN (ms)':>12} | {'Speedup':>8} | {'Node reduction':>15}"
+    )
+    print(f"  {'-' * 5}-+-{'-' * 5}-+-{'-' * 10}-+-{'-' * 12}-+-{'-' * 8}-+-{'-' * 15}")
     for r in scaling_results:
-        reduction = f"{(1 - r['k']/r['N'])*100:.0f}%"
-        speedup = r['gcn_lat'] / r['v3_lat'] if r['v3_lat'] > 0 else 0
-        print(f"  {r['N']:>5} | {r['k']:>5} | {r['v3_lat']:>10.2f} | {r['gcn_lat']:>12.2f} | {speedup:>7.2f}x | {reduction:>15}")
+        reduction = f"{(1 - r['k'] / r['N']) * 100:.0f}%"
+        speedup = r["gcn_lat"] / r["v3_lat"] if r["v3_lat"] > 0 else 0
+        print(
+            f"  {r['N']:>5} | {r['k']:>5} | {r['v3_lat']:>10.2f} | {r['gcn_lat']:>12.2f} | {speedup:>7.2f}x | {reduction:>15}"
+        )
     print()
 
 
@@ -1168,13 +1304,19 @@ def print_latency_scaling(scaling_results):
 # Multi-seed aggregation
 # =====================================================================
 
+
 def aggregate_seeds(runs: List[dict]) -> dict:
     """Aggregate metrics over multiple seed runs into mean ± std."""
     if not runs:
         return {
-            "top1": None, "top2": None, "top5": None, "mrr": None,
-            "selection_rate": None, "mean_latency_ms": None,
-            "params": 0, "missing_runs": True,
+            "top1": None,
+            "top2": None,
+            "top5": None,
+            "mrr": None,
+            "selection_rate": None,
+            "mean_latency_ms": None,
+            "params": 0,
+            "missing_runs": True,
         }
     if len(runs) == 1:
         return runs[0]
@@ -1227,19 +1369,22 @@ def build_configs(
             raise ValueError(f"Missing ba_m for N={n}. Provide it in --ba-m-map")
         if n not in k_map:
             raise ValueError(f"Missing k for N={n}. Provide it in --k-map")
-        cfgs.append({
-            "N": n,
-            "ba_m": ba_m_map[n],
-            "num_samples": num_samples,
-            "k": k_map[n],
-            "hidden": hidden_dim,
-        })
+        cfgs.append(
+            {
+                "N": n,
+                "ba_m": ba_m_map[n],
+                "num_samples": num_samples,
+                "k": k_map[n],
+                "hidden": hidden_dim,
+            }
+        )
     return cfgs
 
 
 # =====================================================================
 # Main
 # =====================================================================
+
 
 def main(args):
     from rca_pipeline.simulated_data_scalable import generate_scalable_dataset
@@ -1270,19 +1415,23 @@ def main(args):
         k = cfg["k"]
         hidden = cfg["hidden"]
 
-        print_header(f"GRAPH SIZE N={N}, k={k}, samples={cfg['num_samples']}, seeds={NUM_SEEDS}", char="#")
+        print_header(
+            f"GRAPH SIZE N={N}, k={k}, samples={cfg['num_samples']}, seeds={NUM_SEEDS}", char="#"
+        )
 
         # ---- 1. Generate dataset (fixed seed for fair comparison) ----
         print(f"\n  Generating BA({N}, m={cfg['ba_m']}) dataset...")
         t0 = time.time()
         dataset, node_names, edge_index = generate_scalable_dataset(
-            num_nodes=N, ba_m=cfg["ba_m"], num_samples=cfg["num_samples"],
+            num_nodes=N,
+            ba_m=cfg["ba_m"],
+            num_samples=cfg["num_samples"],
             window_size=args.window_size,
             num_features=args.num_features,
             anomaly_ratio=args.anomaly_ratio,
             seed=args.dataset_seed,
         )
-        print(f"  Generated {len(dataset)} samples in {time.time()-t0:.1f}s")
+        print(f"  Generated {len(dataset)} samples in {time.time() - t0:.1f}s")
 
         name_to_idx = {n: i for i, n in enumerate(node_names)}
         train_data, test_data = stratified_split_shuffle(
@@ -1360,14 +1509,16 @@ def main(args):
         F_ = dataset[0].x.size(1)
 
         rc_dist = Counter(d.root_cause[0] for d in train_anom)
-        print(f"  Train: {len(train_data)} ({len(train_anom)} anomalies, {len(rc_dist)} RC classes)")
+        print(
+            f"  Train: {len(train_data)} ({len(train_anom)} anomalies, {len(rc_dist)} RC classes)"
+        )
         print(f"  Test:  {len(test_data)} ({len(test_anom)} anomalies)")
 
         # Collect multi-seed results
         sta_runs, late_runs, gat_runs, gcn_runs, mlp_runs, rf_runs = [], [], [], [], [], []
 
         for seed_idx, seed in enumerate(SEEDS):
-            print(f"\n  === Seed {seed_idx+1}/{NUM_SEEDS} (seed={seed}) ===")
+            print(f"\n  === Seed {seed_idx + 1}/{NUM_SEEDS} (seed={seed}) ===")
             set_all_seeds(seed)
 
             # ---- STA ----
@@ -1376,8 +1527,12 @@ def main(args):
             print(f"\n  -- Training SelectThenAnalyze (k={k_opt}, auto from get_optimal_k) --")
             t0 = time.time()
             sta_model = train_sta_compact(
-                train_data, node_names, edge_index, device,
-                hidden_dim=hidden, k=k_opt,
+                train_data,
+                node_names,
+                edge_index,
+                device,
+                hidden_dim=hidden,
+                k=k_opt,
                 warmup_epochs=args.sta_warmup_epochs,
                 supervised_epochs=args.supervised_epochs,
                 batch_size=args.batch_size,
@@ -1387,7 +1542,7 @@ def main(args):
                 selector_type=args.selector_type,
                 temporal_encoder=args.temporal_encoder,
             )
-            print(f"  STA training completed in {time.time()-t0:.1f}s")
+            print(f"  STA training completed in {time.time() - t0:.1f}s")
             sta_runs.append(eval_sta(sta_model, test_anom, edge_index, name_to_idx, device))
 
             # ---- Late Bottleneck (parallel approach) ----
@@ -1395,7 +1550,10 @@ def main(args):
             t0 = time.time()
             try:
                 late_model = train_v1_compact(
-                    train_data, node_names, edge_index, device,
+                    train_data,
+                    node_names,
+                    edge_index,
+                    device,
                     hidden_dim=hidden,
                     contrastive_epochs=args.late_contrastive_epochs,
                     supervised_epochs=args.supervised_epochs,
@@ -1403,7 +1561,7 @@ def main(args):
                     edge_weights=edge_weights,
                     cascade_loss_weight=args.cascade_loss_weight,
                 )
-                print(f"  Late Bottleneck training completed in {time.time()-t0:.1f}s")
+                print(f"  Late Bottleneck training completed in {time.time() - t0:.1f}s")
                 late_runs.append(eval_v1(late_model, test_anom, edge_index, name_to_idx, device))
             except RuntimeError as e:
                 print(f"  WARNING  Late BN failed: {e}")
@@ -1414,7 +1572,10 @@ def main(args):
                 t0 = time.time()
                 try:
                     gat_model = train_gat_compact(
-                        train_data, node_names, edge_index, device,
+                        train_data,
+                        node_names,
+                        edge_index,
+                        device,
                         hidden_dim=hidden,
                         contrastive_epochs=args.late_contrastive_epochs,
                         supervised_epochs=args.supervised_epochs,
@@ -1422,26 +1583,37 @@ def main(args):
                         edge_weights=edge_weights,
                         cascade_loss_weight=args.cascade_loss_weight,
                     )
-                    print(f"  Late GAT training completed in {time.time()-t0:.1f}s")
+                    print(f"  Late GAT training completed in {time.time() - t0:.1f}s")
                     gat_runs.append(eval_gat(gat_model, test_anom, edge_index, name_to_idx, device))
                 except RuntimeError as e:
                     print(f"  WARNING  Late GAT failed: {e}")
 
             # ---- Baselines ----
             print("\n  -- Training Full-Graph GCN baseline --")
-            gcn_model = train_baseline_gcn(train_anom, edge_index, name_to_idx, N, F_,
-                                           hidden_dim=hidden,
-                                           epochs=args.baseline_epochs,
-                                           batch_size=args.batch_size,
-                                           seed=seed)
+            gcn_model = train_baseline_gcn(
+                train_anom,
+                edge_index,
+                name_to_idx,
+                N,
+                F_,
+                hidden_dim=hidden,
+                epochs=args.baseline_epochs,
+                batch_size=args.batch_size,
+                seed=seed,
+            )
             gcn_model.eval()
             gcn_runs.append(eval_gcn_baseline(gcn_model, test_anom, edge_index, name_to_idx, N))
 
             print("  -- Training MLP baseline --")
-            mlp_model = train_baseline_mlp(train_anom, name_to_idx, N, hidden_dim=64,
-                                           epochs=args.baseline_epochs,
-                                           batch_size=args.batch_size,
-                                           seed=seed)
+            mlp_model = train_baseline_mlp(
+                train_anom,
+                name_to_idx,
+                N,
+                hidden_dim=64,
+                epochs=args.baseline_epochs,
+                batch_size=args.batch_size,
+                seed=seed,
+            )
             mlp_runs.append(eval_mlp_baseline(mlp_model, test_anom, name_to_idx, N))
 
             print("  -- Training RF baseline --")
@@ -1453,10 +1625,17 @@ def main(args):
         r_sta = aggregate_seeds(sta_runs)
         results[f"STA Select-then-Analyze (k={k})"] = r_sta
 
-        r_sta_sel = aggregate_seeds([{
-            "top1": r.get("sel_top1", 0), "top2": r.get("sel_top2", 0),
-            "top5": r.get("sel_top5", 0), "mrr": r.get("sel_mrr", 0),
-        } for r in sta_runs])
+        r_sta_sel = aggregate_seeds(
+            [
+                {
+                    "top1": r.get("sel_top1", 0),
+                    "top2": r.get("sel_top2", 0),
+                    "top5": r.get("sel_top5", 0),
+                    "mrr": r.get("sel_mrr", 0),
+                }
+                for r in sta_runs
+            ]
+        )
         results[f"STA Selector-only (k={k})"] = r_sta_sel
 
         r_late = aggregate_seeds(late_runs)
@@ -1487,7 +1666,11 @@ def main(args):
         }
         for disp, m in results.items():
             sk = short_map.get(disp)
-            if sk is None or sk not in REGRESSION_REFERENCE_TOP1 or N not in REGRESSION_REFERENCE_TOP1[sk]:
+            if (
+                sk is None
+                or sk not in REGRESSION_REFERENCE_TOP1
+                or N not in REGRESSION_REFERENCE_TOP1[sk]
+            ):
                 continue
             ref = REGRESSION_REFERENCE_TOP1[sk][N]
             top1 = m.get("top1")
@@ -1499,49 +1682,61 @@ def main(args):
             else:
                 print(f"  OK {disp}: Top-1={top1:.4f} calibration={ref:.4f}")
 
-        json_runs.append({
-            "N": N,
-            "k_map_entry": k,
-            "seeds": SEEDS,
-            "no_normalize": args.no_normalize,
-            "skip_late_gat": args.skip_late_gat,
-            "metrics": results,
-            "hyperparams": {
-                "lr": 1e-3,
-                "weight_decay": 1e-4,
-                "batch_size": args.batch_size,
-                "hidden_dim": hidden,
-                "sta_warmup_epochs": args.sta_warmup_epochs,
-                "sta_k_anneal_epochs": args.sta_k_anneal_epochs,
-                "supervised_epochs": args.supervised_epochs,
-                "late_contrastive_epochs": args.late_contrastive_epochs,
-                "nce_temperature": 0.07,
-                "gib_beta_max": 0.3,
-                "selector_type": args.selector_type,
-                "temporal_encoder": args.temporal_encoder,
-                "use_gib": not args.no_gib,
-                "mask_weighted_nce": not args.no_mask_weighted_nce,
-                "cascade_loss_weight": args.cascade_loss_weight,
-                "graph_type": getattr(args, "graph_type", "structural"),
-            },
-            "reference_top1": {m: values.get(N) for m, values in REGRESSION_REFERENCE_TOP1.items()},
-            "normalization": {
-                "enabled": bool(not args.no_normalize),
-                "train_only": True,
-                "stats": norm_stats,
-            },
-            "split_mode": str(split_info.get("mode", "unknown")),
-            "split": split_info,
-            "drift": drift_info,
-            "env": runtime_env_info(),
-            "deterministic": bool(getattr(args, "deterministic", False)),
-        })
+        json_runs.append(
+            {
+                "N": N,
+                "k_map_entry": k,
+                "seeds": SEEDS,
+                "no_normalize": args.no_normalize,
+                "skip_late_gat": args.skip_late_gat,
+                "metrics": results,
+                "hyperparams": {
+                    "lr": 1e-3,
+                    "weight_decay": 1e-4,
+                    "batch_size": args.batch_size,
+                    "hidden_dim": hidden,
+                    "sta_warmup_epochs": args.sta_warmup_epochs,
+                    "sta_k_anneal_epochs": args.sta_k_anneal_epochs,
+                    "supervised_epochs": args.supervised_epochs,
+                    "late_contrastive_epochs": args.late_contrastive_epochs,
+                    "nce_temperature": 0.07,
+                    "gib_beta_max": 0.3,
+                    "selector_type": args.selector_type,
+                    "temporal_encoder": args.temporal_encoder,
+                    "use_gib": not args.no_gib,
+                    "mask_weighted_nce": not args.no_mask_weighted_nce,
+                    "cascade_loss_weight": args.cascade_loss_weight,
+                    "graph_type": getattr(args, "graph_type", "structural"),
+                },
+                "reference_top1": {
+                    m: values.get(N) for m, values in REGRESSION_REFERENCE_TOP1.items()
+                },
+                "normalization": {
+                    "enabled": bool(not args.no_normalize),
+                    "train_only": True,
+                    "stats": norm_stats,
+                },
+                "split_mode": str(split_info.get("mode", "unknown")),
+                "split": split_info,
+                "drift": drift_info,
+                "env": runtime_env_info(),
+                "deterministic": bool(getattr(args, "deterministic", False)),
+            }
+        )
 
         # ---- Collect latency for scaling plot ----
         sta_lat = r_sta.get("mean_latency_ms") or 0
         gcn_lat = r_gcn.get("mean_latency_ms") or 0
-        all_scaling.append({"N": N, "k": k, "v3_lat": sta_lat, "gcn_lat": gcn_lat,
-                            "v3_params": r_sta.get("params", 0), "gcn_params": r_gcn.get("params", 0)})
+        all_scaling.append(
+            {
+                "N": N,
+                "k": k,
+                "v3_lat": sta_lat,
+                "gcn_lat": gcn_lat,
+                "v3_params": r_sta.get("params", 0),
+                "gcn_params": r_gcn.get("params", 0),
+            }
+        )
 
     # ---- Latency scaling summary ----
     if len(all_scaling) > 1:
@@ -1560,57 +1755,90 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="RCA multi-scale benchmark")
 
     # Dataset generation
-    parser.add_argument("--sizes", type=str, default="20,50,100",
-                        help="Comma-separated graph sizes N")
-    parser.add_argument("--ba-m-map", type=str, default="20:2,50:3,100:3",
-                        help="BA m per N as N:m,N:m")
-    parser.add_argument("--k-map", type=str, default="20:5,50:8,100:10",
-                        help="STA k per N as N:k,N:k")
-    parser.add_argument("--num-samples", type=int, default=3000,
-                        help="Number of windows per generated dataset")
-    parser.add_argument("--window-size", type=int, default=12,
-                        help="Temporal window size")
-    parser.add_argument("--num-features", type=int, default=5,
-                        help="Number of node features")
-    parser.add_argument("--anomaly-ratio", type=float, default=0.4,
-                        help="Anomaly ratio in generated dataset")
-    parser.add_argument("--dataset-seed", type=int, default=42,
-                        help="Seed used for dataset generation")
+    parser.add_argument(
+        "--sizes", type=str, default="20,50,100", help="Comma-separated graph sizes N"
+    )
+    parser.add_argument(
+        "--ba-m-map", type=str, default="20:2,50:3,100:3", help="BA m per N as N:m,N:m"
+    )
+    parser.add_argument(
+        "--k-map", type=str, default="20:5,50:8,100:10", help="STA k per N as N:k,N:k"
+    )
+    parser.add_argument(
+        "--num-samples", type=int, default=3000, help="Number of windows per generated dataset"
+    )
+    parser.add_argument("--window-size", type=int, default=12, help="Temporal window size")
+    parser.add_argument("--num-features", type=int, default=5, help="Number of node features")
+    parser.add_argument(
+        "--anomaly-ratio", type=float, default=0.4, help="Anomaly ratio in generated dataset"
+    )
+    parser.add_argument(
+        "--dataset-seed", type=int, default=42, help="Seed used for dataset generation"
+    )
 
     # Training/eval settings
-    parser.add_argument("--seeds", type=str, default="42,123,7,1337,2025",
-                        help="Comma-separated training seeds")
-    parser.add_argument("--hidden-dim", type=int, default=32,
-                        help="Hidden dimension for graph models")
-    parser.add_argument("--batch-size", type=int, default=256,
-                        help="Batch size for training")
-    parser.add_argument("--supervised-epochs", type=int, default=150,
-                        help="Supervised epochs for STA and Late BN")
-    parser.add_argument("--late-contrastive-epochs", type=int, default=80,
-                        help="Contrastive epochs for Late BN")
-    parser.add_argument("--sta-warmup-epochs", type=int, default=20,
-                        help="Warmup contrastive epochs for STA")
-    parser.add_argument("--sta-k-anneal-epochs", type=int, default=60,
-                        help="k-annealing epochs for STA")
-    parser.add_argument("--baseline-epochs", type=int, default=150,
-                        help="Training epochs for GCN/MLP baselines")
-    parser.add_argument("--no-normalize", action="store_true",
-                        help="Disable z-score normalization (train stats only when enabled)")
-    parser.add_argument("--graph-type", type=str, default="structural",
-                        choices=["structural", "causal", "hybrid"],
-                        help="Graph construction: structural (BA), causal (PC/Granger), hybrid (union)")
-    parser.add_argument("--cascade-loss-weight", type=float, default=0.0,
-                        help="Weight for optional causal cascade regularization in Late BN/GAT")
-    parser.add_argument("--enable-drift", action="store_true",
-                        help="Enable ADWIN drift cooldown filtering before training/eval split")
-    parser.add_argument("--drift-delta", type=float, default=0.002,
-                        help="ADWIN delta for drift detector")
-    parser.add_argument("--drift-cooldown-steps", type=int, default=30,
-                        help="Cooldown steps for drift detector filter")
-    parser.add_argument("--skip-late-gat", action="store_true",
-                        help="Skip Late Bottleneck GATv2 training/eval (faster)")
-    parser.add_argument("--output-json", type=str, default=None,
-                        help="Write aggregated metrics to this JSON path")
+    parser.add_argument(
+        "--seeds", type=str, default="42,123,7,1337,2025", help="Comma-separated training seeds"
+    )
+    parser.add_argument(
+        "--hidden-dim", type=int, default=32, help="Hidden dimension for graph models"
+    )
+    parser.add_argument("--batch-size", type=int, default=256, help="Batch size for training")
+    parser.add_argument(
+        "--supervised-epochs", type=int, default=150, help="Supervised epochs for STA and Late BN"
+    )
+    parser.add_argument(
+        "--late-contrastive-epochs", type=int, default=80, help="Contrastive epochs for Late BN"
+    )
+    parser.add_argument(
+        "--sta-warmup-epochs", type=int, default=20, help="Warmup contrastive epochs for STA"
+    )
+    parser.add_argument(
+        "--sta-k-anneal-epochs", type=int, default=60, help="k-annealing epochs for STA"
+    )
+    parser.add_argument(
+        "--baseline-epochs", type=int, default=150, help="Training epochs for GCN/MLP baselines"
+    )
+    parser.add_argument(
+        "--no-normalize",
+        action="store_true",
+        help="Disable z-score normalization (train stats only when enabled)",
+    )
+    parser.add_argument(
+        "--graph-type",
+        type=str,
+        default="structural",
+        choices=["structural", "causal", "hybrid"],
+        help="Graph construction: structural (BA), causal (PC/Granger), hybrid (union)",
+    )
+    parser.add_argument(
+        "--cascade-loss-weight",
+        type=float,
+        default=0.0,
+        help="Weight for optional causal cascade regularization in Late BN/GAT",
+    )
+    parser.add_argument(
+        "--enable-drift",
+        action="store_true",
+        help="Enable ADWIN drift cooldown filtering before training/eval split",
+    )
+    parser.add_argument(
+        "--drift-delta", type=float, default=0.002, help="ADWIN delta for drift detector"
+    )
+    parser.add_argument(
+        "--drift-cooldown-steps",
+        type=int,
+        default=30,
+        help="Cooldown steps for drift detector filter",
+    )
+    parser.add_argument(
+        "--skip-late-gat",
+        action="store_true",
+        help="Skip Late Bottleneck GATv2 training/eval (faster)",
+    )
+    parser.add_argument(
+        "--output-json", type=str, default=None, help="Write aggregated metrics to this JSON path"
+    )
     parser.add_argument(
         "--deterministic",
         action="store_true",
@@ -1618,16 +1846,31 @@ if __name__ == "__main__":
     )
 
     # Ablation flags for STA
-    parser.add_argument("--no-gib", action="store_true",
-                        help="[Ablation] Use L1 instead of variational GIB in warmup")
-    parser.add_argument("--no-mask-weighted-nce", action="store_true",
-                        help="[Ablation] Use mean-pooled H_fast for InfoNCE instead of mask-weighted")
-    parser.add_argument("--selector-type", type=str, default="ste",
-                        choices=["ste", "hierarchical"],
-                        help="Selector type for STA")
-    parser.add_argument("--temporal-encoder", type=str, default="conv",
-                        choices=["conv", "s4"],
-                        help="Temporal encoder type for STA deep path")
+    parser.add_argument(
+        "--no-gib",
+        action="store_true",
+        help="[Ablation] Use L1 instead of variational GIB in warmup",
+    )
+    parser.add_argument(
+        "--no-mask-weighted-nce",
+        action="store_true",
+        help="[Ablation] Use mean-pooled H_fast for InfoNCE instead of mask-weighted",
+    )
+    parser.add_argument(
+        "--selector-type",
+        type=str,
+        default="ste",
+        choices=["ste", "hierarchical"],
+        help="Selector type for STA",
+    )
+    parser.add_argument(
+        "--temporal-encoder",
+        type=str,
+        default="conv",
+        choices=["conv", "s4"],
+        help="Temporal encoder type for STA deep path",
+    )
 
     from rca_pipeline.config import BenchmarkSimConfig, parse_args_with_config
+
     main(parse_args_with_config(parser, BenchmarkSimConfig))

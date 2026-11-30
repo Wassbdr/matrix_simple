@@ -24,9 +24,9 @@ def test_disagreement_rate():
 
 def test_oracle_picks_best_of_either():
     y = [0, 1, 2, 3]
-    a = _runs(y, [0, 9 % 4, 2, 0])   # A right on cases 0, 1, 2
-    b = _runs(y, [3, 3, 3, 3])       # B right on case 3 only
-    assert oracle_top1(a, b) == 1.0   # perfect router fixes everything
+    a = _runs(y, [0, 9 % 4, 2, 0])  # A right on cases 0, 1, 2
+    b = _runs(y, [3, 3, 3, 3])  # B right on case 3 only
+    assert oracle_top1(a, b) == 1.0  # perfect router fixes everything
     # Both wrong on a case → oracle cannot recover it.
     a2 = _runs(y, [1, 0, 0, 0])
     b2 = _runs(y, [2, 0, 0, 0])

@@ -109,8 +109,13 @@ def _load() -> None:
     n_params = sum(p.numel() for p in _BUNDLE.model.parameters())
     logger.info(
         "Loaded bundle from %s in %.2fs (N=%d F=%d H=%d k=%d, %d params)",
-        BUNDLE_PATH, time.time() - t0, cfg["num_nodes"], cfg["num_features"],
-        cfg["hidden_dim"], cfg["k"], n_params,
+        BUNDLE_PATH,
+        time.time() - t0,
+        cfg["num_nodes"],
+        cfg["num_features"],
+        cfg["hidden_dim"],
+        cfg["k"],
+        n_params,
         extra={"bundle_commit": (card.get("git_commit") or "unknown")[:12]},
     )
 
@@ -119,22 +124,28 @@ def _load() -> None:
 # Pydantic request / response models
 # -----------------------------------------------------------------------------
 
+
 class PredictRequest(BaseModel):
     """Single-window prediction request.
 
     ``window`` shape: ``[N, F, W]`` raw (unnormalized) metric tensor.
     """
+
     window: List[List[List[float]]] = Field(
         ...,
         description="3D array shaped [num_nodes, num_features, window_size].",
     )
-    top_k: int = Field(DEFAULT_TOP_K, ge=1, le=50,
-                       description="Number of top candidates to return.")
+    top_k: int = Field(
+        DEFAULT_TOP_K, ge=1, le=50, description="Number of top candidates to return."
+    )
     services: Optional[List[str]] = Field(
-        None, description="Service name of each row of `window`; rows are reordered "
-                          "to the bundle order and any mismatch is rejected.")
+        None,
+        description="Service name of each row of `window`; rows are reordered "
+        "to the bundle order and any mismatch is rejected.",
+    )
     features: Optional[List[str]] = Field(
-        None, description="Metric name of each feature column; guarded like `services`.")
+        None, description="Metric name of each feature column; guarded like `services`."
+    )
 
 
 class MetricsRequest(BaseModel):
@@ -161,6 +172,7 @@ class PredictResponse(BaseModel):
 # -----------------------------------------------------------------------------
 # Endpoints
 # -----------------------------------------------------------------------------
+
 
 @app.get("/health")
 def health():
@@ -191,7 +203,11 @@ def ready():
 @app.get("/info")
 def info():
     if _RANKER is not None:
-        return {"model_version": _RANKER.version, "request": "metrics", "rows_per_side": _RANKER.rows}
+        return {
+            "model_version": _RANKER.version,
+            "request": "metrics",
+            "rows_per_side": _RANKER.rows,
+        }
     if _BUNDLE is None:
         raise HTTPException(status_code=503, detail="Bundle not loaded")
     return _BUNDLE.metadata
@@ -274,6 +290,8 @@ def _predict_metrics(req: MetricsRequest, ranker: Ranker) -> PredictResponse:
     PREDICT_COUNTER.labels(status="ok").inc()
     return PredictResponse(
         model_version=ranker.version,
-        candidates=[PredictedCandidate(service=c.service, score=c.score, rank=c.rank) for c in ranked],
+        candidates=[
+            PredictedCandidate(service=c.service, score=c.score, rank=c.rank) for c in ranked
+        ],
         latency_ms=elapsed * 1000.0,
     )

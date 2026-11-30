@@ -20,7 +20,12 @@ METHODS = ("baro", "nsigma", "e_diagnosis", "circa", "rcd")
 
 
 def cache_file(
-    cache: Path, case: Case, method: str, rows: int, timeout: int, seed: int,
+    cache: Path,
+    case: Case,
+    method: str,
+    rows: int,
+    timeout: int,
+    seed: int,
 ) -> Path:
     path = case.path / "metrics.json"
     if not path.is_file():
@@ -68,7 +73,9 @@ def compute(job: tuple[Case, str, int, int, int, Path]) -> dict:
             names = (service_name(name) for name in raw)
             result["ranks"] = list(dict.fromkeys(name for name in names if name in allowed))
     except Exception as exc:
-        result.update(status="timeout" if isinstance(exc, TimeoutError) else "failed", error=str(exc))
+        result.update(
+            status="timeout" if isinstance(exc, TimeoutError) else "failed", error=str(exc)
+        )
     finally:
         signal.alarm(0)
     result["latency_ms"] = round(1e3 * (time.perf_counter() - start), 4)
@@ -80,14 +87,19 @@ def compute(job: tuple[Case, str, int, int, int, Path]) -> dict:
 
 
 def selected(
-    cases: list[Case], method: str, tt_limit: int, seed: int,
+    cases: list[Case],
+    method: str,
+    tt_limit: int,
+    seed: int,
 ) -> list[Case]:
     if method not in {"circa", "rcd"} or not tt_limit:
         return cases
     out = [case for case in cases if case.system != "tt"]
     for suite in sorted({case.suite for case in cases}):
-        pool = sorted((case for case in cases if case.system == "tt" and case.suite == suite),
-                      key=lambda case: case.id)
+        pool = sorted(
+            (case for case in cases if case.system == "tt" and case.suite == suite),
+            key=lambda case: case.id,
+        )
         out.extend(random.Random(seed).sample(pool, min(tt_limit, len(pool))))
     return out
 
@@ -103,13 +115,20 @@ def main() -> None:
     parser.add_argument("--tt-limit", type=int, default=12)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--tt-timeout", type=int, default=1800)
-    parser.add_argument("--suites", nargs="+", choices=("re1", "re2", "re3"), default=["re1", "re2", "re3"])
-    parser.add_argument("--systems", nargs="+", choices=("ob", "ss", "tt"), default=["ob", "ss", "tt"])
+    parser.add_argument(
+        "--suites", nargs="+", choices=("re1", "re2", "re3"), default=["re1", "re2", "re3"]
+    )
+    parser.add_argument(
+        "--systems", nargs="+", choices=("ob", "ss", "tt"), default=["ob", "ss", "tt"]
+    )
     args = parser.parse_args()
     if min(args.rows, args.timeout, args.tt_timeout, args.workers) <= 0 or args.tt_limit < 0:
         parser.error("Rows, timeout and workers must be positive; TT limit cannot be negative.")
-    cases = [case for case in cases_in(args.data_root)
-             if case.suite in args.suites and case.system in args.systems]
+    cases = [
+        case
+        for case in cases_in(args.data_root)
+        if case.suite in args.suites and case.system in args.systems
+    ]
     jobs = []
     for method in args.methods:
         for case in selected(cases, method, args.tt_limit, args.seed):

@@ -26,7 +26,9 @@ def test_real_warmup_guard_allows_zero_or_acknowledged():
 
 def test_mm_dataset_status_skipped_when_no_executed_seed():
     args = SimpleNamespace(use_mm=True, mm_strict=True)
-    st = _compute_mm_dataset_status(args, requested_seeds=[42, 123], skipped_seeds=[42, 123], executed_seeds=0)
+    st = _compute_mm_dataset_status(
+        args, requested_seeds=[42, 123], skipped_seeds=[42, 123], executed_seeds=0
+    )
     assert st["status"] == "skipped_with_reason"
     assert st["requested_seeds"] == 2
     assert st["executed_seeds"] == 0

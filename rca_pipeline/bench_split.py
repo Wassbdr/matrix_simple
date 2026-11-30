@@ -32,7 +32,9 @@ def re2_dev_ids(cases: list[Case], seed: int = SPLIT_SEED) -> set[str]:
     chosen = set()
     for (system, fault), names in sorted(services.items()):
         rng = random.Random(f"{seed}/{system}/{fault}")
-        chosen.update((system, fault, name) for name in rng.sample(sorted(names), DEV_SERVICES_PER_FAULT))
+        chosen.update(
+            (system, fault, name) for name in rng.sample(sorted(names), DEV_SERVICES_PER_FAULT)
+        )
     return {c.id for c in cases if c.suite == "re2" and (c.system, c.fault, c.service) in chosen}
 
 
@@ -54,18 +56,26 @@ def manifest(cases: list[Case]) -> dict:
     return {
         "seed": SPLIT_SEED,
         "dev_services_per_fault": DEV_SERVICES_PER_FAULT,
-        "parts": {name: {"cases": len(ids), "sha256": digest(ids)} for name, ids in sorted(groups.items())},
+        "parts": {
+            name: {"cases": len(ids), "sha256": digest(ids)} for name, ids in sorted(groups.items())
+        },
         "re2_dev": sorted(case.id for case in cases if case.id in dev_ids),
     }
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     root = Path.home() / "data" / "rcaeval"
     default = root / "figshare" / "data"
-    parser.add_argument("--data-root", type=Path, default=default if default.exists() else root / "hf")
+    parser.add_argument(
+        "--data-root", type=Path, default=default if default.exists() else root / "hf"
+    )
     parser.add_argument("--write", action="store_true", help="Write benchmarks/split.json.")
-    parser.add_argument("--check", action="store_true", help="Fail if the split differs from benchmarks/split.json.")
+    parser.add_argument(
+        "--check", action="store_true", help="Fail if the split differs from benchmarks/split.json."
+    )
     args = parser.parse_args(argv)
     got = manifest(cases_in(args.data_root))
     if args.write:

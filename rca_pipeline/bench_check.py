@@ -22,7 +22,10 @@ def digest(run: dict) -> dict:
         if row["method"] == "sta":
             groups[f"{row['suite']}/{row['system']}"][row["seed"]].append(row)
     metrics = {
-        name: {key: round(sum(score(rows)[key] for rows in seeds.values()) / len(seeds), 6) for key in METRICS}
+        name: {
+            key: round(sum(score(rows)[key] for rows in seeds.values()) / len(seeds), 6)
+            for key in METRICS
+        }
         for name, seeds in sorted(groups.items())
     }
     return {**{key: run[key] for key in EXACT}, "command": run["command"], "sta": metrics}
@@ -32,9 +35,15 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("result", type=Path)
     parser.add_argument("expected", type=Path)
-    parser.add_argument("--write", action="store_true", help="Record the result as the expectation.")
-    parser.add_argument("--tolerance", type=float, default=0.0,
-                        help="Allowed absolute metric difference; 0 also requires equal fingerprints.")
+    parser.add_argument(
+        "--write", action="store_true", help="Record the result as the expectation."
+    )
+    parser.add_argument(
+        "--tolerance",
+        type=float,
+        default=0.0,
+        help="Allowed absolute metric difference; 0 also requires equal fingerprints.",
+    )
     args = parser.parse_args(argv)
     got = digest(json.loads(args.result.read_text()))
     if args.write:
@@ -50,9 +59,13 @@ def main(argv: list[str] | None = None) -> None:
         for key in METRICS:
             gap = abs(got["sta"][name][key] - want["sta"][name][key])
             if gap > args.tolerance + 1e-9:
-                problems.append(f"{name} {key}: {got['sta'][name][key]} != {want['sta'][name][key]}")
+                problems.append(
+                    f"{name} {key}: {got['sta'][name][key]} != {want['sta'][name][key]}"
+                )
     if problems:
-        raise SystemExit("Benchmark differs from " + str(args.expected) + ":\n" + "\n".join(sorted(problems)))
+        raise SystemExit(
+            "Benchmark differs from " + str(args.expected) + ":\n" + "\n".join(sorted(problems))
+        )
     print(f"Matches {args.expected}: fingerprint {got['fingerprint']}, {len(got['sta'])} suites.")
 
 

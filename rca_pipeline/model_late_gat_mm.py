@@ -113,12 +113,19 @@ class SpatioTemporalRCA_GAT_MM(nn.Module):
 
         self.spatial_block = GATv2SpatialBlock(hidden_dim, heads=gat_heads)
         self.scorer = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim), nn.ReLU(), nn.Dropout(0.2), nn.Linear(hidden_dim, 1),
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(hidden_dim, 1),
         )
 
         logger.info(
             "SpatioTemporalRCA_GAT_MM: F_m=%d, F_l=%d, F_t=%d, H=%d, N=%d",
-            F_metric, F_log, F_trace, hidden_dim, num_nodes,
+            F_metric,
+            F_log,
+            F_trace,
+            hidden_dim,
+            num_nodes,
         )
 
     def forward(
@@ -164,7 +171,9 @@ class SpatioTemporalRCA_GAT_MM(nn.Module):
         # Batched edge index
         if B > 1:
             offsets = torch.arange(B, device=device) * N
-            batch_ei = (edge_index.unsqueeze(0).expand(B, -1, -1) + offsets.view(-1, 1, 1)).reshape(2, -1)
+            batch_ei = (edge_index.unsqueeze(0).expand(B, -1, -1) + offsets.view(-1, 1, 1)).reshape(
+                2, -1
+            )
         else:
             batch_ei = edge_index
 
@@ -181,11 +190,15 @@ if __name__ == "__main__":
     B, N, F_m, W, F_l, F_t = 2, 20, 5, 12, 8, 6
     ei = torch.randint(0, N, (2, 40))
 
-    model = SpatioTemporalRCA_GAT_MM(F_metric=F_m, F_log=F_l, F_trace=F_t, hidden_dim=32, num_nodes=N)
+    model = SpatioTemporalRCA_GAT_MM(
+        F_metric=F_m, F_log=F_l, F_trace=F_t, hidden_dim=32, num_nodes=N
+    )
     print(f"  Params: {sum(p.numel() for p in model.parameters()):,}")
 
     # Full multimodal
-    r1, imp1, _ = model(torch.randn(B, N, F_m, W), torch.randn(B, N, F_l), torch.randn(B, N, F_t), ei)
+    r1, imp1, _ = model(
+        torch.randn(B, N, F_m, W), torch.randn(B, N, F_l), torch.randn(B, N, F_t), ei
+    )
     assert r1.shape == (B, N), f"expected ({B},{N}), got {r1.shape}"
     print(f"  Full MM:   logits {r1.shape}")
 

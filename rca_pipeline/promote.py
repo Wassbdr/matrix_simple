@@ -61,7 +61,11 @@ def evaluate(
         passed = delta >= min_delta
         logger.info(
             "%s: challenger=%.4f champion=%.4f delta=%+.4f (min_delta=%.4f) -> %s",
-            metric, challenger, champion, delta, min_delta,
+            metric,
+            challenger,
+            champion,
+            delta,
+            min_delta,
             "PROMOTE" if passed else "HOLD",
         )
 
@@ -78,10 +82,15 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="sta-sockshop")
     parser.add_argument("--metric", default="mrr_mean")
-    parser.add_argument("--min-delta", type=float, default=0.0,
-                        help="Challenger must beat champion by at least this much.")
-    parser.add_argument("--apply", action="store_true",
-                        help="Move the champion alias when the gate passes.")
+    parser.add_argument(
+        "--min-delta",
+        type=float,
+        default=0.0,
+        help="Challenger must beat champion by at least this much.",
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="Move the champion alias when the gate passes."
+    )
     args = parser.parse_args(argv)
     passed = evaluate(args.model, args.metric, args.min_delta, args.apply)
     return 0 if passed else 1

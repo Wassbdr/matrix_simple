@@ -189,8 +189,7 @@ def predict(
     """
     if window.shape[0] != len(bundle.node_names):
         raise ValueError(
-            f"window has N={window.shape[0]} but model expects "
-            f"N={len(bundle.node_names)}"
+            f"window has N={window.shape[0]} but model expects N={len(bundle.node_names)}"
         )
     if window.shape[1] != bundle.scaler_mean.shape[0]:
         raise ValueError(
@@ -226,6 +225,7 @@ def predict(
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser()
     parser.add_argument("bundle_dir")
     args = parser.parse_args()
@@ -235,6 +235,6 @@ if __name__ == "__main__":
     print(f"Model: {b.metadata['model_class']}")
     print(f"  N={cfg['num_nodes']} F={cfg['num_features']} H={cfg['hidden_dim']} k={cfg['k']}")
     print(f"  trained: {b.metadata.get('training', {}).get('avg1_mean', 'n/a'):.4f} Avg@1")
-    print(f"  node_names: {b.node_names[:8]}{'...' if len(b.node_names)>8 else ''}")
+    print(f"  node_names: {b.node_names[:8]}{'...' if len(b.node_names) > 8 else ''}")
     n_params = sum(p.numel() for p in b.model.parameters())
     print(f"  params: {n_params}")

@@ -23,8 +23,7 @@ def _sim_parser():
 def test_yaml_overrides_argparse_defaults(tmp_path):
     cfg = tmp_path / "c.yaml"
     cfg.write_text("sizes: '20'\nsupervised_epochs: 5\n")
-    args = parse_args_with_config(_sim_parser(), BenchmarkSimConfig,
-                                  argv=["--config", str(cfg)])
+    args = parse_args_with_config(_sim_parser(), BenchmarkSimConfig, argv=["--config", str(cfg)])
     assert args.sizes == "20"
     assert args.supervised_epochs == 5
     # Untouched key keeps the argparse default.
@@ -34,15 +33,15 @@ def test_yaml_overrides_argparse_defaults(tmp_path):
 def test_explicit_cli_flag_beats_yaml(tmp_path):
     cfg = tmp_path / "c.yaml"
     cfg.write_text("sizes: '20'\nsupervised_epochs: 5\n")
-    args = parse_args_with_config(_sim_parser(), BenchmarkSimConfig,
-                                  argv=["--config", str(cfg), "--supervised-epochs", "9"])
+    args = parse_args_with_config(
+        _sim_parser(), BenchmarkSimConfig, argv=["--config", str(cfg), "--supervised-epochs", "9"]
+    )
     assert args.supervised_epochs == 9
     assert args.sizes == "20"
 
 
 def test_no_config_flag_keeps_plain_cli(tmp_path):
-    args = parse_args_with_config(_sim_parser(), BenchmarkSimConfig,
-                                  argv=["--sizes", "50"])
+    args = parse_args_with_config(_sim_parser(), BenchmarkSimConfig, argv=["--sizes", "50"])
     assert args.sizes == "50"
     assert args.supervised_epochs == 150
 
@@ -51,16 +50,14 @@ def test_unknown_yaml_key_fails_loudly(tmp_path):
     cfg = tmp_path / "c.yaml"
     cfg.write_text("sizs: '20'\n")  # typo
     with pytest.raises(SystemExit, match="sizs"):
-        parse_args_with_config(_sim_parser(), BenchmarkSimConfig,
-                               argv=["--config", str(cfg)])
+        parse_args_with_config(_sim_parser(), BenchmarkSimConfig, argv=["--config", str(cfg)])
 
 
 def test_bad_yaml_type_fails_loudly(tmp_path):
     cfg = tmp_path / "c.yaml"
     cfg.write_text("supervised_epochs: not-an-int\n")
     with pytest.raises(SystemExit, match="supervised_epochs"):
-        parse_args_with_config(_sim_parser(), BenchmarkSimConfig,
-                               argv=["--config", str(cfg)])
+        parse_args_with_config(_sim_parser(), BenchmarkSimConfig, argv=["--config", str(cfg)])
 
 
 def test_real_warmup_guardrail_blocks_yaml():

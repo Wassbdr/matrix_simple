@@ -14,10 +14,14 @@ from rca_pipeline.data import DEMO_CASE, DEMO_FILES, demo_case
 def metrics(tmp_path):
     case = tmp_path / "my_incident"
     case.mkdir()
-    frame = pd.DataFrame({"time": range(20), "cart_cpu": [1] * 10 + [7] * 10, "order_cpu": [1] * 20})
-    (case / "metrics.json").write_text(json.dumps({
-        name: list(zip(frame["time"], frame[name])) for name in ("cart_cpu", "order_cpu")
-    }))
+    frame = pd.DataFrame(
+        {"time": range(20), "cart_cpu": [1] * 10 + [7] * 10, "order_cpu": [1] * 20}
+    )
+    (case / "metrics.json").write_text(
+        json.dumps(
+            {name: list(zip(frame["time"], frame[name])) for name in ("cart_cpu", "order_cpu")}
+        )
+    )
     (case / "inject_time.txt").write_text("10\n")
     csv = tmp_path / "export.csv"
     frame.to_csv(csv, index=False)
@@ -75,7 +79,7 @@ def test_bench_restarts_once_with_pinned_numerics(monkeypatch):
     for key in PINNED_NUMERICS:
         monkeypatch.delenv(key, raising=False)
     common.reexec_with_pinned_numerics("rca_pipeline.bench", ["--split", "dev"])
-    (_, argv, env), = calls
+    ((_, argv, env),) = calls
     assert argv[1:] == ["-m", "rca_pipeline.bench", "--split", "dev"]
     assert all(env[key] == value for key, value in PINNED_NUMERICS.items())
     monkeypatch.setattr(common.os, "environ", env)

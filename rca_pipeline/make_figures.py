@@ -101,8 +101,14 @@ def fig_scaling(data: dict, out_dir: str) -> None:
             ys.append(m["top1"] * 100 if m else float("nan"))
             es.append(m.get("top1_std", 0.0) * 100 if m else 0.0)
         ax_acc.errorbar(
-            sizes, ys, yerr=es, marker="o", capsize=3, label=label,
-            color=COLORS[label], linewidth=1.6,
+            sizes,
+            ys,
+            yerr=es,
+            marker="o",
+            capsize=3,
+            label=label,
+            color=COLORS[label],
+            linewidth=1.6,
         )
 
     ax_acc.set_xlabel("Number of services $N$")
@@ -121,8 +127,14 @@ def fig_scaling(data: dict, out_dir: str) -> None:
             ys.append(lat if lat is not None else float("nan"))
             es.append(m.get("mean_latency_ms_std", 0.0) if m else 0.0)
         ax_lat.errorbar(
-            sizes, ys, yerr=es, marker="s", capsize=3, label=label,
-            color=COLORS[label], linewidth=1.6,
+            sizes,
+            ys,
+            yerr=es,
+            marker="s",
+            capsize=3,
+            label=label,
+            color=COLORS[label],
+            linewidth=1.6,
         )
     ax_lat.set_xlabel("Number of services $N$")
     ax_lat.set_ylabel("Inference latency (ms)")
@@ -144,8 +156,7 @@ def _grouped_bars(ax, groups, series, ylabel, title) -> None:
         offs = [xi - 0.4 + width * (i + 0.5) for xi in x]
         means = [v[0] * 100 for v in vals]
         stds = [v[1] * 100 for v in vals]
-        ax.bar(offs, means, width=width, yerr=stds, capsize=3,
-               label=label, color=color)
+        ax.bar(offs, means, width=width, yerr=stds, capsize=3, label=label, color=color)
     ax.set_xticks(x)
     ax.set_xticklabels(groups)
     ax.set_ylabel(ylabel)
@@ -156,8 +167,11 @@ def _grouped_bars(ax, groups, series, ylabel, title) -> None:
 
 def fig_real(data: dict, out_dir: str) -> None:
     datasets = [d for d in ("trainticket", "sockshop", "online-boutique") if d in data]
-    labels = {"trainticket": "TrainTicket", "sockshop": "SockShop",
-              "online-boutique": "Online Boutique"}
+    labels = {
+        "trainticket": "TrainTicket",
+        "sockshop": "SockShop",
+        "online-boutique": "Online Boutique",
+    }
     groups = [labels[d] for d in datasets]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.6))
@@ -167,8 +181,7 @@ def fig_real(data: dict, out_dir: str) -> None:
     ):
         series = []
         for model in ("STA", "GATv2"):
-            vals = [(data[d][model][metric], data[d][model][f"{metric}_std"])
-                    for d in datasets]
+            vals = [(data[d][model][metric], data[d][model][f"{metric}_std"]) for d in datasets]
             series.append((model, COLORS[model], vals))
         _grouped_bars(ax, groups, series, f"{metric.upper()} (%)", title)
     fig.suptitle("RCAEval real-world datasets (metrics-only, 5 seeds)", y=1.02)
@@ -186,25 +199,28 @@ def fig_observit(data: dict, out_dir: str) -> None:
         vals = [(obs[m][metric], obs[m][f"{metric}_std"]) for m in models]
         color = "#1f77b4" if metric == "avg1" else "#ff7f0e"
         series.append((mlabel, color, vals))
-    _grouped_bars(ax, models, series, "Score (%)",
-                  "ObservIT live cluster - sock-shop (5 seeds)")
+    _grouped_bars(ax, models, series, "Score (%)", "ObservIT live cluster - sock-shop (5 seeds)")
     fig.tight_layout()
     _save(fig, out_dir, "observit.pdf")
 
 
 def fig_multimodal(real: dict, mm: dict, out_dir: str) -> None:
-    datasets = [d for d in ("trainticket", "online-boutique")
-                if d in real and d in mm and "STA-MM" in mm[d]]
+    datasets = [
+        d for d in ("trainticket", "online-boutique") if d in real and d in mm and "STA-MM" in mm[d]
+    ]
     labels = {"trainticket": "TrainTicket", "online-boutique": "Online Boutique"}
 
-    fig, axes = plt.subplots(1, len(datasets), figsize=(4.6 * len(datasets), 3.6),
-                             squeeze=False)
+    fig, axes = plt.subplots(1, len(datasets), figsize=(4.6 * len(datasets), 3.6), squeeze=False)
     for ax, d in zip(axes[0], datasets):
         groups = ["STA", "GATv2"]
-        mo = [(real[d]["STA"]["avg1"], real[d]["STA"]["avg1_std"]),
-              (real[d]["GATv2"]["avg1"], real[d]["GATv2"]["avg1_std"])]
-        mm_vals = [(mm[d]["STA-MM"]["avg1"], mm[d]["STA-MM"]["avg1_std"]),
-                   (mm[d]["GATv2-MM"]["avg1"], mm[d]["GATv2-MM"]["avg1_std"])]
+        mo = [
+            (real[d]["STA"]["avg1"], real[d]["STA"]["avg1_std"]),
+            (real[d]["GATv2"]["avg1"], real[d]["GATv2"]["avg1_std"]),
+        ]
+        mm_vals = [
+            (mm[d]["STA-MM"]["avg1"], mm[d]["STA-MM"]["avg1_std"]),
+            (mm[d]["GATv2-MM"]["avg1"], mm[d]["GATv2-MM"]["avg1_std"]),
+        ]
         series = [
             ("metrics-only", "#4c72b0", mo),
             ("+ multimodal", "#c44e52", mm_vals),

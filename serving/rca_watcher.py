@@ -73,9 +73,20 @@ RECENT_BUFFER = int(os.environ.get("RECENT_BUFFER", "50"))
 NTFY_DIRECT = os.environ.get("NTFY_DIRECT", "true").lower() in ("1", "true", "yes")
 
 NODE_NAMES: List[str] = [
-    "front-end", "catalogue", "catalogue-db", "carts", "carts-db",
-    "orders", "orders-db", "user", "user-db", "session-db",
-    "payment", "shipping", "rabbitmq", "queue-master",
+    "front-end",
+    "catalogue",
+    "catalogue-db",
+    "carts",
+    "carts-db",
+    "orders",
+    "orders-db",
+    "user",
+    "user-db",
+    "session-db",
+    "payment",
+    "shipping",
+    "rabbitmq",
+    "queue-master",
 ]
 N = len(NODE_NAMES)
 F = 6
@@ -96,26 +107,30 @@ _WEBHOOK_ALERTS: Deque[dict] = deque(maxlen=RECENT_BUFFER)
 # ---------------------------------------------------------------------------
 
 WATCHER_POLLS = Counter("rca_watcher_polls_total", "Polls executed", ["status"])
-WATCHER_ALERTS = Counter("rca_watcher_alerts_total", "Alerts fired",
-                          ["root_cause", "severity"])
-WATCHER_NTFY = Counter("rca_watcher_ntfy_total", "Ntfy relay deliveries",
-                        ["status"])
-WATCHER_LAST_TOP_SCORE = Gauge("rca_watcher_last_top_score",
-                                "Score of the top-1 candidate at the last poll")
-WATCHER_LAST_ERROR_RATE = Gauge("rca_watcher_last_observed_error_rate",
-                                 "Cluster-wide error rate at the last poll")
+WATCHER_ALERTS = Counter("rca_watcher_alerts_total", "Alerts fired", ["root_cause", "severity"])
+WATCHER_NTFY = Counter("rca_watcher_ntfy_total", "Ntfy relay deliveries", ["status"])
+WATCHER_LAST_TOP_SCORE = Gauge(
+    "rca_watcher_last_top_score", "Score of the top-1 candidate at the last poll"
+)
+WATCHER_LAST_ERROR_RATE = Gauge(
+    "rca_watcher_last_observed_error_rate", "Cluster-wide error rate at the last poll"
+)
 # Shadow comparison metrics (M2.6). agreement_top1 is a moving indicator of
 # how often champion and challenger pick the same root cause.
-WATCHER_SHADOW_AGREE = Counter("rca_watcher_shadow_top1_agree_total",
-                                "Polls where champion and challenger top-1 matched",
-                                ["agree"])
-WATCHER_SHADOW_SCORE_DELTA = Gauge("rca_watcher_shadow_top1_score_delta",
-                                    "champion top-1 score minus challenger top-1 score")
+WATCHER_SHADOW_AGREE = Counter(
+    "rca_watcher_shadow_top1_agree_total",
+    "Polls where champion and challenger top-1 matched",
+    ["agree"],
+)
+WATCHER_SHADOW_SCORE_DELTA = Gauge(
+    "rca_watcher_shadow_top1_score_delta", "champion top-1 score minus challenger top-1 score"
+)
 
 
 # ---------------------------------------------------------------------------
 # Prometheus query helpers
 # ---------------------------------------------------------------------------
+
 
 def _promql_query_range(query: str, start: float, end: float, step: int) -> dict:
     r = requests.get(
@@ -171,12 +186,18 @@ def collect_window() -> np.ndarray:
         "network_rx": f'sum(rate(container_network_receive_bytes_total{{namespace="{ns}"}}[2m])) by (pod)',
         "error_rate": f'sum(rate(http_request_duration_seconds_count{{namespace="{ns}",code=~"5.."}}[2m])) by (pod)',
         "latency_p99": (
-            f'histogram_quantile(0.99,'
+            f"histogram_quantile(0.99,"
             f' sum(rate(http_request_duration_seconds_bucket{{namespace="{ns}"}}[2m])) by (pod, le))'
         ),
     }
-    feature_order = ["cpu_usage", "ram_usage", "network_tx", "network_rx",
-                     "error_rate", "latency_p99"]
+    feature_order = [
+        "cpu_usage",
+        "ram_usage",
+        "network_tx",
+        "network_rx",
+        "error_rate",
+        "latency_p99",
+    ]
     tensor = np.zeros((N, F, W), dtype=np.float32)
     for f_idx, feat in enumerate(feature_order):
         try:
@@ -209,6 +230,7 @@ def observed_error_rate() -> float:
 # ---------------------------------------------------------------------------
 # Inference call
 # ---------------------------------------------------------------------------
+
 
 def call_predict(
     window: np.ndarray,
@@ -248,8 +270,12 @@ def compare_shadow(
     WATCHER_SHADOW_SCORE_DELTA.set(champ_score - chall_score)
     logger.info(
         "shadow compare",
-        extra={"champion_top1": champ_top, "challenger_top1": chall_top,
-               "agree": agree, "score_delta": round(champ_score - chall_score, 4)},
+        extra={
+            "champion_top1": champ_top,
+            "challenger_top1": chall_top,
+            "agree": agree,
+            "score_delta": round(champ_score - chall_score, 4),
+        },
     )
 
 
@@ -257,8 +283,14 @@ def compare_shadow(
 # Alerting (Alertmanager)
 # ---------------------------------------------------------------------------
 
-def post_alertmanager(root_cause: str, score: float, runners_up: List[Tuple[str, float]],
-                       err_rate: float, severity: str = "warning") -> bool:
+
+def post_alertmanager(
+    root_cause: str,
+    score: float,
+    runners_up: List[Tuple[str, float]],
+    err_rate: float,
+    severity: str = "warning",
+) -> bool:
     payload = [
         {
             "labels": {
@@ -298,8 +330,13 @@ def maybe_fire_alert(ranked: List[Tuple[str, float, int]], err_rate: float) -> O
         return None
     severity = "critical" if err_rate > 0.05 else "warning"
     runners = [(s, sc) for s, sc, _ in ranked[1:]]
-    logger.warning("ALERT: root_cause=%s score=%.3f err_rate=%.1f%% severity=%s",
-                   top_svc, top_score, err_rate * 100.0, severity)
+    logger.warning(
+        "ALERT: root_cause=%s score=%.3f err_rate=%.1f%% severity=%s",
+        top_svc,
+        top_score,
+        err_rate * 100.0,
+        severity,
+    )
     sent = post_alertmanager(top_svc, top_score, runners, err_rate, severity)
     WATCHER_ALERTS.labels(root_cause=top_svc, severity=severity).inc()
     logger.info("alertmanager delivery: %s", "ok" if sent else "failed")
@@ -384,8 +421,9 @@ def api_alerts():
         r = requests.get(f"{ALERTMANAGER_URL}/api/v2/alerts", timeout=5)
         r.raise_for_status()
         alerts = r.json()
-        rca = [a for a in alerts
-               if a.get("labels", {}).get("alertname", "").startswith("RCAStaServe")]
+        rca = [
+            a for a in alerts if a.get("labels", {}).get("alertname", "").startswith("RCAStaServe")
+        ]
         return {"count": len(rca), "alerts": rca, "source": "alertmanager"}
     except requests.RequestException:
         return {"count": 0, "alerts": [], "source": "webhook"}
@@ -415,18 +453,19 @@ def api_info():
 
 _SEVERITY_TAGS = {
     "critical": "rotating_light,fire",
-    "warning":  "warning",
-    "info":     "information_source",
+    "warning": "warning",
+    "info": "information_source",
 }
 _SEVERITY_PRIO = {
     "critical": "5",  # max
-    "warning":  "3",  # default
-    "info":     "2",  # low
+    "warning": "3",  # default
+    "info": "2",  # low
 }
 
 
-def _emit_ntfy(title: str, body: str, severity: str, click_url: Optional[str] = None,
-                resolved: bool = False) -> bool:
+def _emit_ntfy(
+    title: str, body: str, severity: str, click_url: Optional[str] = None, resolved: bool = False
+) -> bool:
     headers = {
         "Title": title,
         "Tags": ("white_check_mark" if resolved else _SEVERITY_TAGS.get(severity, "bell")),
@@ -461,7 +500,7 @@ def _format_alert_body(alert: dict, common_labels: dict) -> str:
         "",
         f"- root cause : `{rc}`",
         f"- severity   : `{severity}`",
-        f"- namespace  : `{labels.get('namespace', '-') }`",
+        f"- namespace  : `{labels.get('namespace', '-')}`",
         f"- model      : `{labels.get('model', '-')}`",
         f"- startsAt   : {starts}",
         f"- fingerprint: {fp}",
@@ -481,7 +520,7 @@ async def ntfy_relay(req: Request):
     status = body.get("status", "firing")
     common = body.get("commonLabels", {})
     alerts = body.get("alerts", []) or []
-    resolved = (status == "resolved")
+    resolved = status == "resolved"
     delivered = 0
     received_at = time.time()
     with _STATE_LOCK:
@@ -779,14 +818,19 @@ def root():
 # Background polling loop
 # ---------------------------------------------------------------------------
 
+
 @app.on_event("startup")
 def _start_loop():
     t = threading.Thread(target=watch_loop, daemon=True)
     t.start()
 
 
-def _push_recent(ts: float, ranked: Optional[List[Tuple[str, float, int]]],
-                  err_rate: float, alert: Optional[dict]) -> None:
+def _push_recent(
+    ts: float,
+    ranked: Optional[List[Tuple[str, float, int]]],
+    err_rate: float,
+    alert: Optional[dict],
+) -> None:
     item = {
         "ts": ts,
         "candidates": [[s, sc] for s, sc, _ in (ranked or [])],
@@ -800,8 +844,14 @@ def _push_recent(ts: float, ranked: Optional[List[Tuple[str, float, int]]],
 def watch_loop():
     logger.info(
         "Watcher up: poll=%ds window=%ds step=%ds N=%d F=%d W=%d threshold=%.2f ntfy_topic=%s",
-        POLL_INTERVAL_S, WINDOW_SECONDS, STEP_SECONDS, N, F, W,
-        CONFIDENCE_THRESHOLD, NTFY_TOPIC,
+        POLL_INTERVAL_S,
+        WINDOW_SECONDS,
+        STEP_SECONDS,
+        N,
+        F,
+        W,
+        CONFIDENCE_THRESHOLD,
+        NTFY_TOPIC,
     )
     while True:
         ts = time.time()
@@ -815,13 +865,14 @@ def watch_loop():
                 WATCHER_POLLS.labels(status="predict_failed").inc()
             else:
                 top = ranked[0]
-                logger.info("poll ok: top=%s score=%.3f err_rate=%.1f%%",
-                            top[0], top[1], err * 100.0)
+                logger.info(
+                    "poll ok: top=%s score=%.3f err_rate=%.1f%%", top[0], top[1], err * 100.0
+                )
                 WATCHER_POLLS.labels(status="ok").inc()
                 alert = maybe_fire_alert(ranked, err)
                 try:
                     compare_shadow(ranked, window)
-                except Exception as exc:   # shadow must never break the loop
+                except Exception as exc:  # shadow must never break the loop
                     logger.warning("shadow compare failed: %s", exc)
             _push_recent(ts, ranked, err, alert)
         except Exception:

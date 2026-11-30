@@ -56,8 +56,9 @@ def test_resolved_alerts_excluded_from_active(client):
     client.post("/ntfy-relay", json=_am_payload(status="resolved"))
 
     # /api/alerts must only surface firing entries...
-    active = [a for a in client.get("/api/alerts").json()["alerts"]
-              if a.get("status") != "resolved"]
+    active = [
+        a for a in client.get("/api/alerts").json()["alerts"] if a.get("status") != "resolved"
+    ]
     assert all(a["status"] == "firing" for a in active)
 
     # ...while the full history keeps both firing and resolved.
@@ -76,8 +77,9 @@ def test_alerts_fallback_when_no_webhook(client, monkeypatch):
 
 
 def test_ntfy_relay_rejects_invalid_json(client):
-    r = client.post("/ntfy-relay", content=b"not-json",
-                    headers={"content-type": "application/json"})
+    r = client.post(
+        "/ntfy-relay", content=b"not-json", headers={"content-type": "application/json"}
+    )
     assert r.status_code == 400
 
 

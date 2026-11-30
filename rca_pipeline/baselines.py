@@ -10,7 +10,9 @@ from torch_geometric.data import Data
 from torch_geometric.nn import GCNConv
 
 
-def get_ranking_metrics(y_true_list: List[int], y_pred_logits_list: np.ndarray) -> Tuple[float, float, float]:
+def get_ranking_metrics(
+    y_true_list: List[int], y_pred_logits_list: np.ndarray
+) -> Tuple[float, float, float]:
     """
     Computes Top-1 Accuracy, Top-2 Accuracy, and Mean Reciprocal Rank (MRR).
     """
@@ -32,13 +34,20 @@ def get_ranking_metrics(y_true_list: List[int], y_pred_logits_list: np.ndarray) 
     return top1 / n, top2 / n, mrr / n
 
 
-def _get_anomalies(data_list: List[Data], name_to_idx: Optional[Dict[str, int]] = None) -> List[Data]:
+def _get_anomalies(
+    data_list: List[Data], name_to_idx: Optional[Dict[str, int]] = None
+) -> List[Data]:
     """Extract anomalous windows with valid root cause labels."""
     idx_map = name_to_idx if name_to_idx is not None else NAME_TO_IDX
-    return [d for d in data_list
-            if d.y is not None and d.y.item() == 1
-            and hasattr(d, 'root_cause') and len(d.root_cause) > 0
-            and d.root_cause[0] in idx_map]
+    return [
+        d
+        for d in data_list
+        if d.y is not None
+        and d.y.item() == 1
+        and hasattr(d, "root_cause")
+        and len(d.root_cause) > 0
+        and d.root_cause[0] in idx_map
+    ]
 
 
 def _resolve_name_to_idx(
@@ -56,14 +65,14 @@ def _resolve_name_to_idx(
     root_causes = [
         d.root_cause[0]
         for d in data_all
-        if hasattr(d, 'root_cause') and len(d.root_cause) > 0 and d.root_cause[0]
+        if hasattr(d, "root_cause") and len(d.root_cause) > 0 and d.root_cause[0]
     ]
     if root_causes and all(rc in NAME_TO_IDX for rc in root_causes):
         return NAME_TO_IDX
 
     # If samples embed node names, use them to preserve true node indexing.
     for d in data_all:
-        node_names = getattr(d, 'node_names', None)
+        node_names = getattr(d, "node_names", None)
         if node_names is not None and len(node_names) == d.x.size(0):
             return {name: i for i, name in enumerate(node_names)}
 
@@ -150,10 +159,15 @@ class PureGCNBaseline(nn.Module):
         return logits
 
 
-def train_pure_gcn(train_data: List[Data], test_data: List[Data],
-                   epochs: int = 150, hidden_dim: int = 32, batch_size: int = 256,
-                   seed: int = 42,
-                   name_to_idx: Optional[Dict[str, int]] = None) -> Tuple[float, float, float]:
+def train_pure_gcn(
+    train_data: List[Data],
+    test_data: List[Data],
+    epochs: int = 150,
+    hidden_dim: int = 32,
+    batch_size: int = 256,
+    seed: int = 42,
+    name_to_idx: Optional[Dict[str, int]] = None,
+) -> Tuple[float, float, float]:
     torch.manual_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     idx_map = _resolve_name_to_idx(train_data, test_data, name_to_idx)
@@ -161,7 +175,9 @@ def train_pure_gcn(train_data: List[Data], test_data: List[Data],
     test_anomalies = _get_anomalies(test_data, idx_map)
 
     if not train_anomalies or not test_anomalies:
-        print(f"PureGCN: Not enough data (train={len(train_anomalies)}, test={len(test_anomalies)}).")
+        print(
+            f"PureGCN: Not enough data (train={len(train_anomalies)}, test={len(test_anomalies)})."
+        )
         return 0, 0, 0
 
     sample = train_anomalies[0]
@@ -170,7 +186,9 @@ def train_pure_gcn(train_data: List[Data], test_data: List[Data],
 
     # Stack into tensors
     X_train = torch.stack([d.x for d in train_anomalies]).to(device)  # [N, V, F, W]
-    y_train = torch.tensor([idx_map[d.root_cause[0]] for d in train_anomalies], dtype=torch.long, device=device)
+    y_train = torch.tensor(
+        [idx_map[d.root_cause[0]] for d in train_anomalies], dtype=torch.long, device=device
+    )
     edge_index = edge_index.to(device)
 
     model = PureGCNBaseline(num_nodes, num_features, hidden_dim, num_classes=num_nodes).to(device)
@@ -183,7 +201,7 @@ def train_pure_gcn(train_data: List[Data], test_data: List[Data],
     for _ in range(epochs):
         perm = torch.randperm(n)
         for start in range(0, n, batch_size):
-            idx = perm[start:start + batch_size]
+            idx = perm[start : start + batch_size]
             xb, yb = X_train[idx], y_train[idx]
             optimizer.zero_grad()
             logits = model(xb, edge_index)  # [B, V]
@@ -200,7 +218,7 @@ def train_pure_gcn(train_data: List[Data], test_data: List[Data],
     with torch.no_grad():
         # Batched inference
         for start in range(0, len(test_anomalies), batch_size):
-            xb = X_test[start:start + batch_size]
+            xb = X_test[start : start + batch_size]
             logits = model(xb, edge_index)  # [B, V]
             for i in range(logits.size(0)):
                 y_true.append(y_test_labels[start + i])
@@ -212,9 +230,12 @@ def train_pure_gcn(train_data: List[Data], test_data: List[Data],
 # -------------------------------------------------------------
 # Baseline 2: Random Forest (Flattened Spatial-Temporal Features)
 # -------------------------------------------------------------
-def train_random_forest(train_data: List[Data], test_data: List[Data],
-                        seed: int = 42,
-                        name_to_idx: Optional[Dict[str, int]] = None) -> Tuple[float, float, float]:
+def train_random_forest(
+    train_data: List[Data],
+    test_data: List[Data],
+    seed: int = 42,
+    name_to_idx: Optional[Dict[str, int]] = None,
+) -> Tuple[float, float, float]:
     idx_map = _resolve_name_to_idx(train_data, test_data, name_to_idx)
     train_anomalies = _get_anomalies(train_data, idx_map)
     test_anomalies = _get_anomalies(test_data, idx_map)
@@ -227,8 +248,13 @@ def train_random_forest(train_data: List[Data], test_data: List[Data],
     X_test = np.array([d.x.numpy().flatten() for d in test_anomalies])
     y_test = np.array([idx_map[d.root_cause[0]] for d in test_anomalies])
 
-    clf = RandomForestClassifier(n_estimators=200, random_state=seed, class_weight="balanced",
-                                 max_depth=20, min_samples_leaf=5)
+    clf = RandomForestClassifier(
+        n_estimators=200,
+        random_state=seed,
+        class_weight="balanced",
+        max_depth=20,
+        min_samples_leaf=5,
+    )
     clf.fit(X_train, y_train)
 
     y_pred_probs = clf.predict_proba(X_test)
@@ -253,17 +279,22 @@ class MLPBaseline(nn.Module):
             nn.Dropout(0.2),
             nn.Linear(hidden_dim, hidden_dim),
             nn.ReLU(),
-            nn.Linear(hidden_dim, num_classes)
+            nn.Linear(hidden_dim, num_classes),
         )
 
     def forward(self, x):
         return self.net(x)
 
 
-def train_mlp_baseline(train_data: List[Data], test_data: List[Data],
-                        epochs: int = 150, hidden_dim: int = 128, batch_size: int = 256,
-                        seed: int = 42,
-                        name_to_idx: Optional[Dict[str, int]] = None) -> Tuple[float, float, float]:
+def train_mlp_baseline(
+    train_data: List[Data],
+    test_data: List[Data],
+    epochs: int = 150,
+    hidden_dim: int = 128,
+    batch_size: int = 256,
+    seed: int = 42,
+    name_to_idx: Optional[Dict[str, int]] = None,
+) -> Tuple[float, float, float]:
     torch.manual_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     idx_map = _resolve_name_to_idx(train_data, test_data, name_to_idx)
@@ -274,7 +305,9 @@ def train_mlp_baseline(train_data: List[Data], test_data: List[Data],
         return 0, 0, 0
 
     X_train = torch.stack([d.x.flatten() for d in train_anomalies]).to(device)  # [N, V*F*W]
-    y_train = torch.tensor([idx_map[d.root_cause[0]] for d in train_anomalies], dtype=torch.long, device=device)
+    y_train = torch.tensor(
+        [idx_map[d.root_cause[0]] for d in train_anomalies], dtype=torch.long, device=device
+    )
 
     num_nodes = train_anomalies[0].x.size(0)
     input_dim = X_train.size(1)
@@ -288,7 +321,7 @@ def train_mlp_baseline(train_data: List[Data], test_data: List[Data],
     for _ in range(epochs):
         perm = torch.randperm(n)
         for start in range(0, n, batch_size):
-            idx = perm[start:start + batch_size]
+            idx = perm[start : start + batch_size]
             xb, yb = X_train[idx], y_train[idx]
             optimizer.zero_grad()
             logits = model(xb)
@@ -304,7 +337,7 @@ def train_mlp_baseline(train_data: List[Data], test_data: List[Data],
     y_true, y_logits = [], []
     with torch.no_grad():
         for start in range(0, len(test_anomalies), batch_size):
-            xb = X_test[start:start + batch_size]
+            xb = X_test[start : start + batch_size]
             logits = model(xb)
             for i in range(logits.size(0)):
                 y_true.append(y_test_labels[start + i])

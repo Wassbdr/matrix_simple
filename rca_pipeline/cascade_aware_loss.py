@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 # Graph hop utilities
 # ---------------------------------------------------------------------------
 
+
 def get_neighbors(node_idx: int, edge_index: torch.Tensor) -> torch.Tensor:
     """Get direct neighbors of node_idx (outgoing edges: node -> neighbor)."""
     src = edge_index[0]
@@ -87,6 +88,7 @@ def get_k_hop_neighbors(
 # ---------------------------------------------------------------------------
 # Cascade-aware loss
 # ---------------------------------------------------------------------------
+
 
 class CascadeAwareLoss(torch.nn.Module):
     """
@@ -150,7 +152,7 @@ class CascadeAwareLoss(torch.nn.Module):
             # --- 1-hop constraints: s[rc] > s[1hop] + margin ---
             hop1 = get_k_hop_neighbors(rc, edge_index, k=1)
             if hop1.numel() > 0:
-                hop1 = hop1[:self.max_neighbors]
+                hop1 = hop1[: self.max_neighbors]
                 violations_1 = F.relu(s[hop1] - s_rc + self.margin_1hop)
                 total_violation = total_violation + violations_1.sum()
                 n_constraints += hop1.numel()
@@ -163,7 +165,7 @@ class CascadeAwareLoss(torch.nn.Module):
                         rc, edge_index, k=2, exclude={rc} | set(hop1.tolist())
                     )
                     if hop2.numel() > 0:
-                        hop2 = hop2[:self.max_neighbors]
+                        hop2 = hop2[: self.max_neighbors]
                         violations_2 = F.relu(s[hop2] - s_1hop_min + self.margin_2hop)
                         total_violation = total_violation + violations_2.sum()
                         n_constraints += hop2.numel()
@@ -220,8 +222,8 @@ class CausalCascadeAwareLoss(torch.nn.Module):
             s_rc = s[rc]
 
             mask = edge_index[0] == rc
-            dst = edge_index[1, mask][:self.max_neighbors]
-            w = edge_weights[mask][:self.max_neighbors]
+            dst = edge_index[1, mask][: self.max_neighbors]
+            w = edge_weights[mask][: self.max_neighbors]
 
             if dst.numel() == 0:
                 continue
@@ -354,16 +356,18 @@ if __name__ == "__main__":
 
     N = 10
     # Simple chain: 0 -> 1 -> 2 -> 3 -> 4
-    edge_index = torch.tensor([
-        [0, 1, 2, 3, 4, 5, 6],
-        [1, 2, 3, 4, 5, 6, 7],
-    ])
+    edge_index = torch.tensor(
+        [
+            [0, 1, 2, 3, 4, 5, 6],
+            [1, 2, 3, 4, 5, 6, 7],
+        ]
+    )
 
     # Test 1: No violation - RC scores highest
     logits_good = torch.zeros(1, N)
-    logits_good[0, 0] = 3.0   # RC
-    logits_good[0, 1] = 1.0   # 1-hop
-    logits_good[0, 2] = 0.5   # 2-hop
+    logits_good[0, 0] = 3.0  # RC
+    logits_good[0, 1] = 1.0  # 1-hop
+    logits_good[0, 2] = 0.5  # 2-hop
     y = torch.tensor([0])
 
     loss_fn = CascadeAwareLoss(margin_1hop=0.5, margin_2hop=0.3)
@@ -373,8 +377,8 @@ if __name__ == "__main__":
 
     # Test 2: Violation - 1-hop scores higher than RC
     logits_bad = torch.zeros(1, N)
-    logits_bad[0, 0] = 0.5    # RC (too low)
-    logits_bad[0, 1] = 2.0    # 1-hop (too high)
+    logits_bad[0, 0] = 0.5  # RC (too low)
+    logits_bad[0, 1] = 2.0  # 1-hop (too high)
     loss_bad = loss_fn(logits_bad, y, edge_index)
     assert loss_bad.item() > 0.5, f"Expected violation, got {loss_bad.item()}"
     print(f"  Test 2 PASS: Violation detected (loss={loss_bad.item():.4f})")

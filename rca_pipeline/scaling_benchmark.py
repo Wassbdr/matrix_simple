@@ -84,7 +84,11 @@ def _forward_fn(name: str, model: torch.nn.Module, x: torch.Tensor, ei: torch.Te
 
 
 def build_untrained(
-    name: str, n: int, num_features: int, hidden: int, sta_k: int = 16,
+    name: str,
+    n: int,
+    num_features: int,
+    hidden: int,
+    sta_k: int = 16,
 ) -> torch.nn.Module:
     if name == "STA":
         return SelectThenAnalyze(num_features, hidden, n, min(n, sta_k))
@@ -211,7 +215,11 @@ def run_size(n: int, args, models: List[str]) -> Dict:
 
 
 def run_latency_only(
-    n: int, models: List[str], repeats: int, sta_k: int, profile: bool = False,
+    n: int,
+    models: List[str],
+    repeats: int,
+    sta_k: int,
+    profile: bool = False,
 ) -> Dict:
     _, ei, _, _ = generate_ba_topology(n, _ba_m(n), 42)
     torch.manual_seed(0)
@@ -257,7 +265,9 @@ def main(argv=None) -> None:
     ap.add_argument("--windows-per-class", type=int, default=12)
     ap.add_argument("--anomaly-ratio", type=float, default=0.4)
     ap.add_argument("--latency-repeats", type=int, default=300)
-    ap.add_argument("--latency-k", type=int, default=16, help="Fixed maximum STA candidates in latency runs")
+    ap.add_argument(
+        "--latency-k", type=int, default=16, help="Fixed maximum STA candidates in latency runs"
+    )
     ap.add_argument("--profile-latency", action="store_true", help="Record STA CPU operator costs")
     ap.add_argument("--train-threads", type=int, default=0, help="0 = torch default")
     ap.add_argument(
@@ -324,9 +334,14 @@ def main(argv=None) -> None:
     sizes = [row["N"] for row in out["latency"]]
     if len(set(sizes)) > 1:
         out["latency_slope_ms_per_1000_nodes"] = {
-            name: 1000 * float(np.polyfit(
-                sizes, [row["models"][name]["latency"]["median_ms"] for row in out["latency"]], 1,
-            )[0])
+            name: 1000
+            * float(
+                np.polyfit(
+                    sizes,
+                    [row["models"][name]["latency"]["median_ms"] for row in out["latency"]],
+                    1,
+                )[0]
+            )
             for name in models
         }
         for name, slope in out["latency_slope_ms_per_1000_nodes"].items():

@@ -104,6 +104,7 @@ def oracle_top1(runs_a: Sequence[Run], runs_b: Sequence[Run]) -> float:
 # Calibration
 # ---------------------------------------------------------------------------
 
+
 def temperature_scale(logits: np.ndarray, temperature: float) -> np.ndarray:
     if temperature <= 0:
         raise ValueError(f"temperature must be > 0, got {temperature}")
