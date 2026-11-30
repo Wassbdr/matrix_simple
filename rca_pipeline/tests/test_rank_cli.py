@@ -4,8 +4,9 @@ import sys
 import pandas as pd
 import pytest
 
-from rca_pipeline import rank
+from rca_pipeline import common, rank
 from rca_pipeline.cli import main
+from rca_pipeline.common import PINNED_NUMERICS
 from rca_pipeline.data import DEMO_CASE, DEMO_FILES, demo_case
 
 
@@ -51,6 +52,8 @@ def test_cli_json_and_actionable_error(metrics, capsys, monkeypatch):
 @pytest.mark.parametrize("command,option", [("data", "--suites"), ("bench", "--split")])
 def test_cli_subcommand_help(command, option, capsys, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["rca", command, "--help"])
+    for key, value in PINNED_NUMERICS.items():  # otherwise `rca bench` restarts the interpreter
+        monkeypatch.setenv(key, value)
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 0
@@ -64,3 +67,17 @@ def test_demo_case_rejects_unverified_cache(tmp_path):
         (cache / name).write_text("invalid")
     with pytest.raises(ValueError, match="sha256 mismatch"):
         demo_case(tmp_path)
+
+
+def test_bench_restarts_once_with_pinned_numerics(monkeypatch):
+    calls = []
+    monkeypatch.setattr(common.os, "execve", lambda *args: calls.append(args))
+    for key in PINNED_NUMERICS:
+        monkeypatch.delenv(key, raising=False)
+    common.reexec_with_pinned_numerics("rca_pipeline.bench", ["--split", "dev"])
+    (_, argv, env), = calls
+    assert argv[1:] == ["-m", "rca_pipeline.bench", "--split", "dev"]
+    assert all(env[key] == value for key, value in PINNED_NUMERICS.items())
+    monkeypatch.setattr(common.os, "environ", env)
+    common.reexec_with_pinned_numerics("rca_pipeline.bench", [])
+    assert len(calls) == 1

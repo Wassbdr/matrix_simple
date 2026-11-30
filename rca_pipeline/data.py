@@ -40,13 +40,17 @@ def verify(path: Path, expected: dict[str, str]) -> None:
             raise ValueError(f"{method} mismatch for {path}; remove the file and retry")
 
 
-def complete(root: Path, suites: list[str], metrics: str) -> bool:
+SYSTEMS = ("ob", "ss", "tt")
+
+
+def complete(root: Path, suites: list[str], metrics: str, systems: tuple[str, ...] = SYSTEMS) -> bool:
     return all(
         sum(
             (path.parent / "inject_time.txt").is_file()
-            for path in root.glob(f"{suite}*/{metrics}")
-        ) == COUNTS[suite]
+            for path in root.glob(f"{suite}{system}_*/{metrics}")
+        ) == COUNTS[suite] // len(SYSTEMS)
         for suite in suites
+        for system in systems
     )
 
 
@@ -87,7 +91,9 @@ def figshare(root: Path, suites: list[str]) -> Path:
     return out
 
 
-def huggingface(root: Path, suites: list[str]) -> Path:
+def huggingface(
+    root: Path, suites: list[str], systems: tuple[str, ...] = SYSTEMS, metrics_only: bool = False
+) -> Path:
     try:
         from huggingface_hub import snapshot_download
     except ImportError as exc:
@@ -97,11 +103,15 @@ def huggingface(root: Path, suites: list[str]) -> Path:
         repo_id=HF_REPO,
         repo_type="dataset",
         revision=HF_REVISION,
-        allow_patterns=["cases.parquet", *(f"{suite}*/*" for suite in suites)],
+        allow_patterns=["cases.parquet", *(
+            f"{suite}{system}_*/{name}"
+            for suite in suites for system in systems
+            for name in (("metrics.parquet", "inject_time.txt") if metrics_only else ("*",))
+        )],
         local_dir=out,
     )
     verify(out / "cases.parquet", {"sha256": HF_INDEX_HASH})
-    if not complete(out, suites, "metrics.parquet"):
+    if not complete(out, suites, "metrics.parquet", systems):
         raise ValueError(f"Incomplete RCAEval mirror at {out}")
     return out
 
@@ -130,6 +140,10 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> None:
     parser.add_argument("--root", type=Path, default=Path.home() / "data" / "rcaeval")
     parser.add_argument("--suites", nargs="+", choices=sorted(COUNTS), default=list(COUNTS))
     parser.add_argument("--source", choices=("auto", "figshare", "hf"), default="auto")
+    parser.add_argument("--systems", nargs="+", choices=SYSTEMS, default=list(SYSTEMS),
+                        help="Limit the Hugging Face download to these systems.")
+    parser.add_argument("--metrics-only", action="store_true",
+                        help="Skip logs and traces in the Hugging Face download; the benchmark reads metrics.")
     parser.add_argument("--demo", action="store_true", help="Fetch only the pinned showcase case metrics.")
     args = parser.parse_args(argv)
     args.root.mkdir(parents=True, exist_ok=True)
@@ -139,8 +153,11 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> None:
         except (OSError, ValueError) as exc:
             parser.exit(1, f"Showcase download failed: {exc}\n")
         return
+    systems = tuple(args.systems)
+    if (systems != SYSTEMS or args.metrics_only) and args.source != "hf":
+        parser.error("--systems and --metrics-only need --source hf; the Figshare archive is a single file.")
     if args.source == "hf":
-        print(huggingface(args.root, args.suites))
+        print(huggingface(args.root, args.suites, systems, args.metrics_only))
         return
     try:
         print(figshare(args.root, args.suites))

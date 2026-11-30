@@ -19,6 +19,9 @@ def main() -> None:
     commands.add_parser("data", help="Download the pinned public dataset.")
     if len(sys.argv) > 1 and sys.argv[1] == "bench":
         from rca_pipeline.bench import main as bench
+        from rca_pipeline.common import reexec_with_pinned_numerics
+
+        reexec_with_pinned_numerics("rca_pipeline.cli", sys.argv[1:])
 
         bench(sys.argv[2:], prog="rca bench")
         return

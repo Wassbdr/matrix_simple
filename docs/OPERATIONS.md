@@ -39,15 +39,15 @@ torch/python versions.
 ## 3. Dependency pins
 
 `requirements/constraints-cpu.txt` is the single source of truth for the
-CPU ABI pins (`torch==2.0.1`, `torch_geometric==2.4.0`, `numpy<2`). CI, both
+CPU ABI pins (`torch==2.2.2`, `torch_geometric==2.4.0`, `numpy<2`). CI, both
 Dockerfiles and local installs consume it:
 
 ```
-pip install torch==2.0.1 --index-url https://download.pytorch.org/whl/cpu
+pip install torch==2.2.2 --index-url https://download.pytorch.org/whl/cpu
 pip install -e ".[dev,serve]" -c requirements/constraints-cpu.txt
 ```
 
-Never install numpy>=2 in the same env as torch 2.0.1 (import-time ABI break).
+Never install numpy>=2 in the same env as torch 2.2.2 (import-time ABI break).
 
 ## 4. Serving
 

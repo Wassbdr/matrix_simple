@@ -31,6 +31,11 @@ def cache_file(
     return cache / method / f"{case.id}-{key.hexdigest()[:16]}.json"
 
 
+def budget(case: Case, method: str, timeout: int, tt_timeout: int) -> int:
+    """Seconds allowed per case: CIRCA and RCD get the longer budget on Train Ticket."""
+    return tt_timeout if case.system == "tt" and method in {"circa", "rcd"} else timeout
+
+
 def _timeout(*_args: object) -> None:
     raise TimeoutError("reference exceeded the per-case timeout")
 
@@ -97,17 +102,21 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--tt-limit", type=int, default=12)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--suites", nargs="+", choices=("re1", "re2"), default=["re1", "re2"])
+    parser.add_argument("--tt-timeout", type=int, default=1800)
+    parser.add_argument("--suites", nargs="+", choices=("re1", "re2", "re3"), default=["re1", "re2", "re3"])
+    parser.add_argument("--systems", nargs="+", choices=("ob", "ss", "tt"), default=["ob", "ss", "tt"])
     args = parser.parse_args()
-    if min(args.rows, args.timeout, args.workers) <= 0 or args.tt_limit < 0:
+    if min(args.rows, args.timeout, args.tt_timeout, args.workers) <= 0 or args.tt_limit < 0:
         parser.error("Rows, timeout and workers must be positive; TT limit cannot be negative.")
-    cases = [case for case in cases_in(args.data_root) if case.suite in args.suites]
+    cases = [case for case in cases_in(args.data_root)
+             if case.suite in args.suites and case.system in args.systems]
     jobs = []
     for method in args.methods:
         for case in selected(cases, method, args.tt_limit, args.seed):
-            path = cache_file(args.cache, case, method, args.rows, args.timeout, args.seed)
+            limit = budget(case, method, args.timeout, args.tt_timeout)
+            path = cache_file(args.cache, case, method, args.rows, limit, args.seed)
             if not path.is_file():
-                jobs.append((case, method, args.rows, args.timeout, args.seed, path))
+                jobs.append((case, method, args.rows, limit, args.seed, path))
     print(f"{', '.join(args.methods)}: {len(jobs)} uncached cases", flush=True)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         counts: dict[str, int] = {}

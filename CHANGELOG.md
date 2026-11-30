@@ -6,6 +6,27 @@ All notable changes to this project will be documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Changed
+- `make bench` scores RE1 by 5-fold grouped cross-validation per seed (all 125 cases per system) and ranks RE2 and RE3 with a model fitted on all RE1 cases of the system. The earlier 25-case test split moved AC@1 by 0.04 per case.
+- STA benchmark runs restart once with a pinned numeric path (`ATEN_CPU_CAPABILITY=default`, `MKL_CBWR=COMPATIBLE`, one thread), use deterministic torch kernels and write model and feature fingerprints to the output.
+- CPU pins: `torch==2.2.2` (wheels for Python 3.8 to 3.12), `numpy==1.26.4`, `pyarrow==17.0.0`.
+- Reference worker count defaults to available memory divided by 2 GiB, capped by CPU count, instead of 8.
+- CIRCA and RCD get `--tt-timeout` (default 1800 s) on the Train Ticket sample. Reports count wrong answers, timeouts and failures in separate columns.
+
+### Added
+- RE3 code-fault suites in `make bench`.
+- STA variant `ratio` (the `prior` variant plus a log ratio of incident level to pre-injection level per metric). It gained 0.059 AC@1 on RE1 Train Ticket and lost 0.163 on RE2 Train Ticket, so `prior` stays the default. Deltas are in `benchmarks/results.md`.
+- Paired bootstrap over cases between STA and the best reference per suite, in `benchmarks/results.md`.
+- `rca data --source hf --systems ... --metrics-only` for a partial Hugging Face Parquet download.
+- CI job `public-bench`: downloads the Online Boutique Parquet subset, runs the benchmark for one seed and compares fingerprints and metrics with `benchmarks/ci_subset.json` through `rca_pipeline.bench_check`.
+- `rca_pipeline.prom_export`: Prometheus range queries to the CSV read by `rca rank`, with a tutorial section.
+- `docs/reproducibility.md` and `docs/reference_audit.md`.
+
+### Fixed
+- Reference environment instructions install `pyarrow`, needed for Parquet input.
+
 ## [0.3.0]
 
 - Add `rca rank`, a typed Python API, and a trained RE1 checkpoint for metrics exports.

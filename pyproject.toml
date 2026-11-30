@@ -1,6 +1,6 @@
 [project]
 name = "matrix-simple-rca"
-version = "0.3.0"
+version = "0.4.0"
 description = "Root-cause ranking for microservice incidents from metrics exports."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -40,7 +40,7 @@ Repository = "https://github.com/Wassbdr/matrix_simple"
 Documentation = "https://github.com/Wassbdr/matrix_simple/tree/showcase/2026-11/docs"
 
 [project.optional-dependencies]
-data = ["huggingface-hub>=0.25", "pyarrow>=14"]
+data = ["huggingface-hub>=0.25", "pyarrow>=14,<18"]
 dev = [
   "pytest>=8.0.0",
   "pytest-cov>=5.0.0",
@@ -68,7 +68,7 @@ tracking = [
 # built-in PSI fallback when evidently is absent.
 monitoring = [
   "evidently>=0.4.0",
-  "pyarrow>=14.0.0",
+  "pyarrow>=14,<18",
 ]
 # Inference serving (REST API + Prometheus metrics)
 serve = [

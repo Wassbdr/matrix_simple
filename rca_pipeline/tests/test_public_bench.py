@@ -6,24 +6,64 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from rca_pipeline import bench_reference
-from rca_pipeline.bench import group_split, score, summarize, train_ticket_errors
+from rca_pipeline import bench, bench_reference
+from rca_pipeline.bench import (
+    group_folds,
+    paired_bootstrap,
+    rows_for_report,
+    score,
+    summarize,
+    train_ticket_errors,
+)
 from rca_pipeline.bench_data import Case
-from rca_pipeline.bench_reference import selected
+from rca_pipeline.bench_reference import budget, selected
 from rca_pipeline.bench_sta import METRICS, STEPS, prepare
 
 
-def test_group_holdout_keeps_repetitions_together():
+def test_group_folds_hold_out_each_pair_once():
     cases = [
         Case(Path(f"{service}_{fault}_{repeat}"), "re1", "ob", service, fault)
         for service in ("one", "two")
         for fault in ("cpu", "mem", "disk", "delay", "loss")
         for repeat in range(5)
     ]
-    train, test = group_split(cases, 42)
-    assert len(train) == 40 and len(test) == 10
-    assert {c.group for c in train}.isdisjoint(c.group for c in test)
-    assert set(train + test) == set(cases)
+    folds = group_folds(cases, 42, 5)
+    assert [len(test) for _, test in folds] == [10] * 5
+    for train, test in folds:
+        assert {c.group for c in train}.isdisjoint(c.group for c in test)
+        assert set(train + test) == set(cases)
+    assert sorted(c.id for _, test in folds for c in test) == sorted(c.id for c in cases)
+    assert folds == group_folds(list(reversed(cases))[::-1], 42, 5)
+
+
+def test_default_workers_follow_available_memory(monkeypatch):
+    monkeypatch.setattr(bench.os, "cpu_count", lambda: 16)
+    monkeypatch.setattr(bench.Path, "read_text", lambda *_a, **_k: "MemTotal: 1 kB\nMemAvailable: 7340032 kB\n")
+    assert bench.default_workers() == 3
+    monkeypatch.setattr(bench.Path, "read_text", lambda *_a, **_k: "MemAvailable: 67108864 kB\n")
+    assert bench.default_workers() == 16
+
+
+def test_long_budget_applies_only_to_slow_methods_on_train_ticket():
+    tt, ob = (Case(Path("x"), "re2", system, "cart", "cpu") for system in ("tt", "ob"))
+    assert [budget(tt, m, 90, 1800) for m in ("circa", "rcd", "baro")] == [1800, 1800, 90]
+    assert budget(ob, "circa", 90, 1800) == 90
+
+
+def test_paired_bootstrap_picks_best_reference_and_separates_timeouts():
+    rows = []
+    for i in range(40):
+        meta = {"case": f"c{i}", "suite": "re2", "system": "ob", "seed": 7, "answer": "a",
+                "cohorts": ["all"], "latency_ms": 1.0}
+        rows.append({**meta, "method": "sta", "status": "ok", "ranks": ["a"]})
+        rows.append({**meta, "method": "baro", "status": "ok", "ranks": ["a" if i < 10 else "b"]})
+        rows.append({**meta, "method": "nsigma", "status": "ok" if i < 30 else "timeout",
+                     "ranks": ["a" if i < 20 else "b"] if i < 30 else []})
+    best, delta, low, high, p, n = paired_bootstrap(rows)
+    assert (best, n) == ("nsigma", 40)
+    assert delta == pytest.approx(0.5) and 0 < low < delta < high and p < 0.01
+    cells = rows_for_report(rows, "nsigma", "all")
+    assert cells[4:] == ("10", "10", "0", "40")
 
 
 def test_rcaeval_avg5_and_failures():
@@ -63,10 +103,10 @@ def test_report_marks_fixed_train_ticket_sample_and_pending_references():
     metadata = {"system": "tt", "suite": "re1", "seed": 42, "answer": "cart", "latency_ms": 2}
     run = {
         "variant": "relative", "command": "bench", "cpu": "CPU", "seeds": [42],
-        "rows": 300, "tt_limit": 12,
+        "rows": 300, "tt_limit": 12, "folds": 5, "timeout": 90, "tt_timeout": 1800,
         "cases": [
             {**metadata, "method": "sta", "cohorts": ["all", "fixed TT sample"],
-             "status": "ok", "ranks": ["cart"]},
+             "status": "ok", "ranks": ["cart"], "case": "c1"},
             {**metadata, "method": "circa", "cohorts": ["fixed TT sample"],
              "status": "pending", "ranks": []},
         ],

@@ -31,7 +31,7 @@ help:
 	@echo "  make clean            Remove caches and generated artifacts"
 
 install:
-	$(PYTHON) -m pip install torch==2.0.1 --index-url "$(CPU_INDEX)"
+	$(PYTHON) -m pip install torch==2.2.2 --index-url "$(CPU_INDEX)"
 	$(PYTHON) -m pip install -e "$(INSTALL_TARGET)" -c "$(CONSTRAINTS)"
 
 dev: INSTALL_TARGET = .[dev,serve,data]

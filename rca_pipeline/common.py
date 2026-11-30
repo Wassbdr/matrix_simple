@@ -3,7 +3,10 @@ Shared constants and utilities for the RCA pipeline.
 Single source of truth for node names, indices, and dataset splitting.
 """
 
+import hashlib
+import os
 import random
+import sys
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -14,6 +17,46 @@ from torch_geometric.data import Data
 NODE_NAMES = ['frontend', 'auth', 'backend', 'cache', 'database']
 NAME_TO_IDX = {name: i for i, name in enumerate(NODE_NAMES)}
 NUM_NODES = len(NODE_NAMES)
+
+
+# Numeric path pinned for the public benchmark. These must be in the environment
+# before torch is imported: they stop ATen and MKL from choosing kernels by CPU model.
+PINNED_NUMERICS = {
+    "ATEN_CPU_CAPABILITY": "default",
+    "MKL_CBWR": "COMPATIBLE",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+}
+
+
+def numerics_pinned() -> bool:
+    return all(os.environ.get(key) == value for key, value in PINNED_NUMERICS.items())
+
+
+def reexec_with_pinned_numerics(module: str, argv: list[str]) -> None:
+    """Restart `python -m module` once with PINNED_NUMERICS exported."""
+    if not numerics_pinned():
+        os.execve(sys.executable, [sys.executable, "-m", module, *argv], {**os.environ, **PINNED_NUMERICS})
+
+
+def set_reproducible() -> None:
+    """One thread, deterministic kernels and no oneDNN for training and scoring."""
+    torch.set_num_threads(1)
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        pass  # already fixed by an earlier call in this process
+    torch.use_deterministic_algorithms(True)
+    torch.backends.mkldnn.enabled = False
+
+
+def state_fingerprint(module: torch.nn.Module) -> str:
+    """SHA-256 prefix of the parameter bytes, for bit-level comparison across machines."""
+    digest = hashlib.sha256()
+    for name, value in sorted(module.state_dict().items()):
+        digest.update(name.encode())
+        digest.update(value.detach().cpu().numpy().tobytes())
+    return digest.hexdigest()[:16]
 
 
 def set_all_seeds(seed: int) -> None:

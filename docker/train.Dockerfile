@@ -12,7 +12,7 @@ COPY rca_pipeline/ ./rca_pipeline/
 RUN apt-get update && apt-get install -y --no-install-recommends gcc git && \
     rm -rf /var/lib/apt/lists/* && \
     pip install --user --no-cache-dir \
-        torch==2.0.1 --index-url https://download.pytorch.org/whl/cpu && \
+        torch==2.2.2 --index-url https://download.pytorch.org/whl/cpu && \
     pip install --user --no-cache-dir torch_geometric==2.4.0 && \
     pip install --user --no-cache-dir -e ".[tracking]" -c constraints-cpu.txt
 

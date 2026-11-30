@@ -20,13 +20,17 @@ from rca_pipeline.sta_fusion_utils import gated_selector_scorer_fusion
 METRICS = ("cpu", "mem", "diskio", "socket", "workload", "latency", "error")
 METRIC_ALIASES = {"latency-90": "latency", "load": "workload"}
 STEPS = 12
+LEVEL_FLOOR = 1e-9
+LEVEL_CLIP = 8.0
 VARIANTS = {
     "baseline": "Post-injection telemetry with train-only scaling",
     "relative": "Pre-injection median and IQR scaling per metric and case",
     "onset": "Median and IQR scaling plus onset and persistence channels",
     "tails": "Median and IQR scaling plus signed within-bin tail deviations",
     "prior": "Add an all-metric change prior to the existing STA ranking",
+    "ratio": "Prior plus log ratio of incident level to pre-injection level per metric",
 }
+PRIOR_VARIANTS = ("prior", "ratio")
 
 
 @dataclass
@@ -62,11 +66,12 @@ def prepare(case: Case, frame: pd.DataFrame, cut: int, variant: str) -> Incident
     start = time.perf_counter()
     names = candidates(frame)
     by_name = {name: i for i, name in enumerate(names)}
-    channels = len(METRICS) * {"onset": 3, "tails": 2}.get(variant, 1)
+    channels = len(METRICS) * {"onset": 3, "tails": 2, "ratio": 2}.get(variant, 1)
     x = np.zeros((len(names), channels, STEPS), dtype=np.float32)
     strength = np.full((len(names), len(METRICS)), -np.inf)
+    level = np.full((len(names), len(METRICS)), -np.inf)
     mask = frame.time.to_numpy() < cut
-    prior = np.zeros(len(names), dtype=np.float32) if variant == "prior" else None
+    prior = np.zeros(len(names), dtype=np.float32) if variant in PRIOR_VARIANTS else None
     for col in frame.columns:
         if "_" not in col:
             continue
@@ -95,6 +100,12 @@ def prepare(case: Case, frame: pd.DataFrame, cut: int, variant: str) -> Incident
             signed = np.sign(z) * np.log1p(np.abs(z))
             signal = _downsample(signed)
         feature = METRICS.index(metric)
+        if variant == "ratio":
+            base = float(np.abs(before).mean())
+            shift = np.log((_downsample(np.abs(after)) + LEVEL_FLOOR) / (base + LEVEL_FLOOR))
+            if abs(shift.mean()) > level[node, feature]:
+                level[node, feature] = abs(shift.mean())
+                x[node, len(METRICS) + feature] = np.clip(shift, -LEVEL_CLIP, LEVEL_CLIP)
         if priority <= strength[node, feature]:
             continue
         strength[node, feature] = priority

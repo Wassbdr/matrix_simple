@@ -18,6 +18,35 @@ for candidate in rank("examples/incident.csv", inject_time=1700000002, top_k=2):
 
 Scores are relative to this incident, not probabilities. Check the leading service against deployment changes, errors, and upstream dependencies. If the root service has no metric in the export, the model cannot return it.
 
+## From Prometheus
+
+`rca_pipeline.prom_export` runs one range query per metric and writes that CSV. It needs a Prometheus URL and the incident start in Unix seconds:
+
+```sh
+python -m rca_pipeline.prom_export --url http://localhost:9090 --namespace shop \
+    --incident-start 1700000600 --before 600 --after 600 --step 15 --output incident.csv
+rca rank incident.csv --inject-time 1700000600
+```
+
+The default queries read cAdvisor series (`container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`, `container_fs_writes_bytes_total`, `container_sockets`) grouped by `pod`. Deployment and StatefulSet pod suffixes are removed, so `checkout-7d9f8c6b5-abcde` becomes `checkout` and replicas of one service are summed.
+
+Your own queries go in a JSON file passed with `--queries`. Each key is a metric suffix and each query must return one series per service under the label given by `--label`. `NAMESPACE` in a query is replaced by `--namespace`. The model was fitted on the suffixes `cpu`, `mem`, `diskio`, `socket`, `workload`, `latency` and `error`; series with other suffixes only feed the change prior.
+
+```json
+{
+  "cpu": "sum by (service) (rate(container_cpu_usage_seconds_total{namespace=\"NAMESPACE\"}[1m]))",
+  "latency": "histogram_quantile(0.9, sum by (service, le) (rate(http_request_duration_seconds_bucket[1m])))",
+  "error": "sum by (service) (rate(http_requests_total{code=~\"5..\"}[1m]))"
+}
+```
+
+```sh
+python -m rca_pipeline.prom_export --url http://localhost:9090 --queries queries.json \
+    --label service --incident-start 1700000600
+```
+
+Set `--step` to the scrape interval. Export at least a few minutes on each side of the start: the ranker compares each series with its own level before the incident. Check that the incident start and the Prometheus timestamps are both in seconds.
+
 ## HTTP
 
 Start the default model with `docker compose up --build -d` or install the `serve` extra and run `uvicorn serving.serve:app` from the checkout. Send the same metrics in column-oriented JSON:
