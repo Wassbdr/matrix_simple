@@ -30,7 +30,7 @@ The fix has two parts. The numeric path is pinned as above. RE1 is now scored by
 
 ## Tolerance
 
-Under the pinned environment the expected difference is zero: same fingerprints, same table. Checked so far, all on one Intel Xeon machine:
+Under the pinned environment the expected difference is zero: same fingerprints, same table. Checked so far:
 
 | Comparison | Result |
 |---|---|
@@ -38,6 +38,8 @@ Under the pinned environment the expected difference is zero: same fingerprints,
 | Python 3.11 and Python 3.12 | Equal fingerprints |
 | MKL forced to SSE4.2 (`MKL_ENABLE_INSTRUCTIONS=SSE4_2`) and default AVX-512 | Equal fingerprints |
 | Figshare JSON and Hugging Face Parquet | Equal feature fingerprints |
+| GitHub-hosted runner (Intel Xeon 6975P-C, CI job `public-bench`) and the development machine (another Intel Xeon) | Equal fingerprints on the Online Boutique subset; the job fails otherwise |
+| AMD CPU | Not measured. `MKL_CBWR=COMPATIBLE` is Intel's documented setting for identical results across vendors, but no AMD run has confirmed it here |
 
 If your model fingerprint matches the one in `benchmarks/results.md`, every STA number matches to the printed digit. If it does not (other torch build, unpinned environment variables, a CPU on which the pinned path still differs), use the tolerance printed next to the README table. It is the largest difference between the pinned torch 2.2.2 run and runs of the same command under torch 2.5.1 and 2.7.1, which give different fitted models, rounded up:
 
@@ -60,4 +62,4 @@ make bench BENCH_ARGS="--data-root $HOME/data/rcaeval/hf --output /tmp/bench --s
 python -m rca_pipeline.bench_check /tmp/bench/prior.json benchmarks/ci_subset.json
 ```
 
-This is the CI job. It takes about four minutes on one core and 55 MB of data.
+This is the CI job. The benchmark step takes under one minute on a GitHub-hosted runner and uses 55 MB of data.
