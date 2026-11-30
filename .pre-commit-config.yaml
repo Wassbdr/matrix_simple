@@ -10,7 +10,9 @@ repos:
     rev: v4.6.0
     hooks:
       - id: trailing-whitespace
+        exclude: ^(results|results_transmission|examples/sockshop_demo/bundle)/
       - id: end-of-file-fixer
+        exclude: ^(results|results_transmission|examples/sockshop_demo/bundle)/
       - id: check-yaml
         args: [--allow-multiple-documents]
         exclude: ^deploy/helm/.*/templates/
