@@ -1,0 +1,22 @@
+{
+  "features": "5f6528e392a55a09",
+  "fingerprint": "6c8aa065ec3b0a45",
+  "command": "`make bench BENCH_ARGS='--variant prior --split all --seeds 7 --epochs 36 --folds 5 --rows 300 --tt-limit 12 --timeout 90 --tt-timeout 1800 --systems ob'`",
+  "sta": {
+    "re1/ob": {
+      "ac1": 0.912,
+      "ac3": 0.952,
+      "avg5": 0.9488
+    },
+    "re2/ob": {
+      "ac1": 0.911111,
+      "ac3": 0.977778,
+      "avg5": 0.964444
+    },
+    "re3/ob": {
+      "ac1": 1.0,
+      "ac3": 1.0,
+      "avg5": 1.0
+    }
+  }
+}
