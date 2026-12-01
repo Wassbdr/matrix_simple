@@ -1,8 +1,8 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.9
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
@@ -10,11 +10,16 @@ repos:
     rev: v4.6.0
     hooks:
       - id: trailing-whitespace
+        exclude: ^(results|results_transmission|examples/sockshop_demo/bundle)/
       - id: end-of-file-fixer
+        exclude: ^(results|results_transmission|examples/sockshop_demo/bundle)/
       - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: ^deploy/helm/.*/templates/
       - id: check-json
         exclude: ^results_transmission/
       - id: check-added-large-files
         args: ['--maxkb=500']
+        exclude: ^showcase/demo\.(gif|mp4)$
       - id: check-merge-conflict
       - id: detect-private-key

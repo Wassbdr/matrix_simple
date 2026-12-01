@@ -1,5 +1,5 @@
 ##############################################
-# Backend FastAPI — ConfigMap + Deployment + Service
+# Backend FastAPI - ConfigMap + Deployment + Service
 ##############################################
 apiVersion: v1
 kind: ConfigMap
@@ -54,7 +54,7 @@ data:
     @app.get("/api/data")
     def get_data():
         start = time.time()
-        
+
         # Try Cache First
         try:
             r = redis.Redis(host=redis_host, port=redis_port, db=0, socket_timeout=2)
@@ -73,7 +73,7 @@ data:
             cur.fetchone()
             cur.close()
             conn.close()
-            
+
             # Set Cache for next time
             data = [1, 2, 3, 4, 5]
             try:

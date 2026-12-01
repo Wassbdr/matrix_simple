@@ -1,0 +1,59 @@
+{
+  "slug": "matrix_simple",
+  "title": "STA Root-Cause Analysis & Kubernetes MLOps Pipeline",
+  "tagline": "Rank microservice root causes from metrics exports with an end-to-end Kubernetes MLOps lifecycle.",
+  "problem": "When a microservice degrades, symptoms cascade across callers. On-call teams need fast root-cause ranking backed by reproducible serving, drift suppression and safe model promotion.",
+  "approach": "Select-Then-Analyze filters pre/post incident metric shifts to score only the top-k suspect subgraph, served via FastAPI + Prometheus with an MLflow champion/challenger gate, ADWIN/Evidently drift detection, Helm manifests and SHA-256 provenance.",
+  "stack": [
+    "Python",
+    "PyTorch",
+    "PyTorch Geometric",
+    "FastAPI",
+    "MLflow",
+    "Prometheus",
+    "Helm",
+    "Evidently",
+    "Docker",
+    "Kubernetes"
+  ],
+  "demo": {
+    "gif": "showcase/demo.gif",
+    "mp4": "showcase/demo.mp4",
+    "poster": "showcase/poster.png",
+    "kind": "public",
+    "caption": "The installed CLI ranks an RCAEval Online Boutique CPU fault and compares it with the cached RCAEval BARO prediction."
+  },
+  "reproduce": [
+    "make install INSTALL_TARGET='.[dev,serve,data]'",
+    "make verify-manifest",
+    "make demo",
+    "make scaling"
+  ],
+  "results": [
+    {
+      "label": "Held-out RCAEval Online Boutique case: rank of the injected service",
+      "value": "STA 1, BARO 2",
+      "command": "make demo",
+      "setup": "re2ob_checkoutservice_cpu_1; pooled RE1 checkpoint, training seed 42; cached RCAEval BARO"
+    },
+    {
+      "label": "Fitted synthetic CPU latency slopes (STA vs full-graph GCN)",
+      "value": "3.78 vs 4.33 ms per 1,000 services",
+      "command": "make scaling",
+      "setup": "Intel(R) Xeon(R) Processor, one CPU thread, batch one"
+    },
+    {
+      "label": "Canonical result artifacts verified by SHA-256",
+      "value": "16 / 16",
+      "command": "make verify-manifest",
+      "setup": "results_transmission/canonical_results_manifest.json verified offline via stdlib hashlib"
+    }
+  ],
+  "limits": [
+    "Zero-shot transfer from RE1 degrades on RE3 Train Ticket code-level faults (0.278 AC@1 vs 0.867 BARO/Nsigma).",
+    "The metrics-only input schema cannot evaluate trace-dependent MicroRCA on identical inputs.",
+    "STA requires an incident timestamp and ranks only services present in the exported metrics."
+  ],
+  "role": "Sole developer. Built during my ML research internship at Devoteam (AIOps), deployed in shadow mode on a 9-node RKE2 Kubernetes cluster and adopted internally.",
+  "repo": "https://github.com/Wassbdr/matrix_simple"
+}
