@@ -1,4 +1,5 @@
 """Unit tests for sta_fusion_utils (pytest or python)."""
+
 import torch
 
 from rca_pipeline.sta_fusion_utils import gated_selector_scorer_fusion

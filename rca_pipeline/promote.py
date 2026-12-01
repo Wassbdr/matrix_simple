@@ -1,7 +1,7 @@
 """Promotion gate: compare the challenger model against the current champion.
 
 Reads the two registered versions' logged metrics from MLflow and prints a
-verdict. Promotion stays MANUAL (human-in-the-loop) by default — a deliberate
+verdict. Promotion stays MANUAL (human-in-the-loop) by default - a deliberate
 gate for a single-environment cluster, not a limitation. Pass --apply to move
 the ``champion`` alias to the challenger version when the gate passes.
 
@@ -54,14 +54,18 @@ def evaluate(
     if challenger is None:
         raise SystemExit("No challenger to evaluate.")
     if champion is None:
-        logger.info("No champion yet — challenger %s=%.4f will be promoted.", metric, challenger)
+        logger.info("No champion yet - challenger %s=%.4f will be promoted.", metric, challenger)
         passed = True
     else:
         delta = challenger - champion
         passed = delta >= min_delta
         logger.info(
             "%s: challenger=%.4f champion=%.4f delta=%+.4f (min_delta=%.4f) -> %s",
-            metric, challenger, champion, delta, min_delta,
+            metric,
+            challenger,
+            champion,
+            delta,
+            min_delta,
             "PROMOTE" if passed else "HOLD",
         )
 
@@ -78,10 +82,15 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="sta-sockshop")
     parser.add_argument("--metric", default="mrr_mean")
-    parser.add_argument("--min-delta", type=float, default=0.0,
-                        help="Challenger must beat champion by at least this much.")
-    parser.add_argument("--apply", action="store_true",
-                        help="Move the champion alias when the gate passes.")
+    parser.add_argument(
+        "--min-delta",
+        type=float,
+        default=0.0,
+        help="Challenger must beat champion by at least this much.",
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="Move the champion alias when the gate passes."
+    )
     args = parser.parse_args(argv)
     passed = evaluate(args.model, args.metric, args.min_delta, args.apply)
     return 0 if passed else 1

@@ -55,7 +55,9 @@ def _infer_mm_status(ds_blob: Dict) -> str:
     return "not_applicable"
 
 
-def _extract_row(dataset: str, mode: str, ds_blob: Dict, defaults: Optional[Dict[str, str]] = None) -> RunRow:
+def _extract_row(
+    dataset: str, mode: str, ds_blob: Dict, defaults: Optional[Dict[str, str]] = None
+) -> RunRow:
     cfg = ds_blob.get("config", {}) if isinstance(ds_blob, dict) else {}
     split = cfg.get("split", {}) if isinstance(cfg.get("split", {}), dict) else {}
 
@@ -99,7 +101,9 @@ def _extract_row(dataset: str, mode: str, ds_blob: Dict, defaults: Optional[Dict
 
 def build_matrix(repo_root: Path) -> Dict[str, object]:
     long_metrics = _load_json(repo_root / "rca_pipeline/benchmark_real_long_prepublish.json") or {}
-    long_mm = _load_json(repo_root / "rca_pipeline/benchmark_real_long_mm_strict_prepublish.json") or {}
+    long_mm = (
+        _load_json(repo_root / "rca_pipeline/benchmark_real_long_mm_strict_prepublish.json") or {}
+    )
 
     long_defaults = {
         "seeds": "42,123,7",
@@ -154,15 +158,17 @@ def build_matrix(repo_root: Path) -> Dict[str, object]:
             verdict = "baro_better"
         else:
             verdict = "within_noise"
-        iso_rows.append({
-            "dataset": ds_name,
-            "baro_avg1": baro1,
-            "baro_avg1_std": baro.get("avg1_std"),
-            "baro_mrr": baro.get("mrr"),
-            "sta_avg1": sta.get("avg1"),
-            "gatv2_avg1": gat.get("avg1"),
-            "verdict": verdict,
-        })
+        iso_rows.append(
+            {
+                "dataset": ds_name,
+                "baro_avg1": baro1,
+                "baro_avg1_std": baro.get("avg1_std"),
+                "baro_mrr": baro.get("mrr"),
+                "sta_avg1": sta.get("avg1"),
+                "gatv2_avg1": gat.get("avg1"),
+                "verdict": verdict,
+            }
+        )
 
     metrics_verdict = "comparable" if iso_rows else "partially_comparable"
     comparability_findings = [
@@ -172,11 +178,15 @@ def build_matrix(repo_root: Path) -> Dict[str, object]:
                 "BARO re-run on identical cases, candidate node set, per-seed split and "
                 "metric functions (results_transmission/baselines_rcaeval_ourprotocol.json). "
                 "Under identical conditions BARO is far stronger than its published 0.71: "
-                "ours wins on trainticket, ties on sockshop, loses on online-boutique — no "
+                "ours wins on trainticket, ties on sockshop, loses on online-boutique - no "
                 "uniform SOTA claim."
-            ) if iso_rows else "Baseline values available, but no per-dataset split/preprocessing signatures.",
+            )
+            if iso_rows
+            else "Baseline values available, but no per-dataset split/preprocessing signatures.",
             "verdict": metrics_verdict,
-            "required_for_full_isoperimeter": [] if iso_rows else [
+            "required_for_full_isoperimeter": []
+            if iso_rows
+            else [
                 "Published baseline split protocol per dataset",
                 "Published preprocessing/normalization details",
                 "Case filtering policy alignment (max_cases, exclusions)",
@@ -223,7 +233,9 @@ def render_markdown(matrix: Dict[str, object]) -> str:
     lines.append("")
     lines.append("## Protocol Signature (Ours)")
     lines.append("")
-    lines.append("| Dataset | Mode | Seeds | Epochs | Max cases | Split mode | Drift | Normalized | MM status | Protocol source |")
+    lines.append(
+        "| Dataset | Mode | Seeds | Epochs | Max cases | Split mode | Drift | Normalized | MM status | Protocol source |"
+    )
     lines.append("|---|---|---|---:|---|---|---|---|---|---|")
     for row in matrix["protocol_rows"]:
         lines.append(
@@ -252,13 +264,17 @@ def render_markdown(matrix: Dict[str, object]) -> str:
             "functions as our models (see `baseline_baro.py`). Avg@1 (%)."
         )
         lines.append("")
-        lines.append("| Dataset | BARO (ours) | BARO (published) | STA (ours) | GATv2 (ours) | Verdict |")
+        lines.append(
+            "| Dataset | BARO (ours) | BARO (published) | STA (ours) | GATv2 (ours) | Verdict |"
+        )
         lines.append("|---|---:|---:|---:|---:|---|")
 
         def _pct(v):
             return f"{v * 100:.1f}" if isinstance(v, (int, float)) else "n/a"
 
-        pub_baro = next((b["avg1"] for b in matrix["published_baselines"] if b["method"] == "BARO"), None)
+        pub_baro = next(
+            (b["avg1"] for b in matrix["published_baselines"] if b["method"] == "BARO"), None
+        )
         for r in iso:
             lines.append(
                 f"| {r['dataset']} | {_pct(r['baro_avg1'])} | {_pct(pub_baro)} | "
@@ -268,7 +284,7 @@ def render_markdown(matrix: Dict[str, object]) -> str:
         lines.append(
             "> Under identical conditions BARO is far stronger than its published 0.71. "
             "Our models win on trainticket, are within noise on sockshop, and **lose on "
-            "online-boutique** — we make no uniform SOTA claim over BARO."
+            "online-boutique** - we make no uniform SOTA claim over BARO."
         )
 
     lines.append("")
@@ -286,13 +302,17 @@ def render_markdown(matrix: Dict[str, object]) -> str:
     lines.append("## Decision Use")
     lines.append("")
     lines.append("- Use this matrix to qualify every baseline claim in slides/report.")
-    lines.append("- A claim marked not_isoperimeter must be framed as indicative, not conclusive SOTA evidence.")
+    lines.append(
+        "- A claim marked not_isoperimeter must be framed as indicative, not conclusive SOTA evidence."
+    )
 
     return "\n".join(lines) + "\n"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build comparability matrix from benchmark artifacts")
+    parser = argparse.ArgumentParser(
+        description="Build comparability matrix from benchmark artifacts"
+    )
     parser.add_argument("--repo-root", type=str, default=".", help="Repository root path")
     parser.add_argument(
         "--output-md",

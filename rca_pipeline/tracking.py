@@ -1,4 +1,4 @@
-"""Thin MLflow wrapper — a complete no-op when MLflow is unconfigured.
+"""Thin MLflow wrapper - a complete no-op when MLflow is unconfigured.
 
 Design goal: research and CI must stay offline-capable. Nothing in the
 training/benchmark code may hard-depend on an MLflow server. So:
@@ -39,6 +39,7 @@ def is_enabled() -> bool:
         return False
     try:
         import mlflow  # noqa: F401
+
         return True
     except ImportError:
         logger.warning(
@@ -72,6 +73,7 @@ def active_run_id() -> Optional[str]:
     if not is_enabled():
         return None
     import mlflow
+
     active = mlflow.active_run()
     return active.info.run_id if active else None
 
@@ -80,9 +82,9 @@ def log_params(params: Dict[str, Any]) -> None:
     if not is_enabled():
         return
     import mlflow
+
     # MLflow params must be scalars/strings; stringify nested structures.
-    flat = {k: (v if isinstance(v, (str, int, float, bool)) else str(v))
-            for k, v in params.items()}
+    flat = {k: (v if isinstance(v, (str, int, float, bool)) else str(v)) for k, v in params.items()}
     mlflow.log_params(flat)
 
 
@@ -90,6 +92,7 @@ def log_metrics(metrics: Dict[str, float], step: Optional[int] = None) -> None:
     if not is_enabled():
         return
     import mlflow
+
     clean = {k: float(v) for k, v in metrics.items() if v is not None}
     mlflow.log_metrics(clean, step=step)
 
@@ -98,6 +101,7 @@ def log_artifacts(local_dir: str, artifact_path: Optional[str] = None) -> None:
     if not is_enabled():
         return
     import mlflow
+
     mlflow.log_artifacts(local_dir, artifact_path=artifact_path)
 
 
@@ -110,7 +114,7 @@ def register_model(
     """Log the bundle dir as an artifact and register it as a model version.
 
     The bundle format (model.pt / scaler.pt / metadata.json) *is* the
-    artifact — we deliberately do not wrap it in mlflow.pyfunc. Returns the
+    artifact - we deliberately do not wrap it in mlflow.pyfunc. Returns the
     new version string, or None when tracking is disabled.
     """
     if not is_enabled():
@@ -128,7 +132,6 @@ def register_model(
         client = mlflow.MlflowClient()
         client.set_registered_model_alias(name, alias, mv.version)
     except Exception as exc:  # alias API varies across mlflow versions
-        logger.warning("Could not set alias %s on %s v%s: %s",
-                       alias, name, mv.version, exc)
+        logger.warning("Could not set alias %s on %s v%s: %s", alias, name, mv.version, exc)
     logger.info("Registered model %s version %s (alias=%s)", name, mv.version, alias)
     return mv.version

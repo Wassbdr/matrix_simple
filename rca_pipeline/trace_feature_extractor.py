@@ -1,5 +1,5 @@
 """
-trace_feature_extractor.py — 6 features from distributed traces (RUN ASE 2024).
+trace_feature_extractor.py - 6 features from distributed traces (RUN ASE 2024).
 
 Features per node per window:
     0. call_depth:        mean call depth across spans
@@ -60,27 +60,30 @@ def extract_trace_features(
     p99 = float(np.percentile(durations, 99)) if durations else 0.0
 
     upstream_errors = sum(
-        1 for s in spans
-        if s.has_error and s.parent_service and s.parent_service != node_name
+        1 for s in spans if s.has_error and s.parent_service and s.parent_service != node_name
     )
 
-    child_services = {s.service for s in spans if s.parent_service == node_name and s.service != node_name}
-    downstream_errors = sum(
-        1 for s in spans if s.service in child_services and s.has_error
-    )
+    child_services = {
+        s.service for s in spans if s.parent_service == node_name and s.service != node_name
+    }
+    downstream_errors = sum(1 for s in spans if s.service in child_services and s.has_error)
 
     from collections import Counter
+
     op_counts = Counter(s.operation for s in own_spans)
     retries = sum(max(0, c - 1) for c in op_counts.values())
 
-    return np.array([
-        call_depth,
-        error_ratio,
-        p99,
-        float(upstream_errors),
-        float(downstream_errors),
-        float(retries),
-    ], dtype=np.float32)
+    return np.array(
+        [
+            call_depth,
+            error_ratio,
+            p99,
+            float(upstream_errors),
+            float(downstream_errors),
+            float(retries),
+        ],
+        dtype=np.float32,
+    )
 
 
 def extract_trace_features_batch(
@@ -93,9 +96,7 @@ def extract_trace_features_batch(
     Returns:
         np.ndarray [N, 6].
     """
-    return np.stack([
-        extract_trace_features(all_spans, name) for name in node_names
-    ])
+    return np.stack([extract_trace_features(all_spans, name) for name in node_names])
 
 
 if __name__ == "__main__":

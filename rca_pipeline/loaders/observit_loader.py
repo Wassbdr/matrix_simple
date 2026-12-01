@@ -1,5 +1,5 @@
 """
-loaders/observit_loader.py — Charger des fenêtres PyG depuis le labo K8s observ-it.
+loaders/observit_loader.py - Charger des fenêtres PyG depuis le labo K8s observ-it.
 
 Flux attendu :
   1) `dataset_builder.py` (Chaos + Locust + Prometheus) → CSV `dataset_<run_id>.csv`
@@ -28,6 +28,7 @@ from rca_pipeline.graph_builder import GraphBuilder
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
+
 def _merge_csv_paths(paths: list[str], out_path: str) -> None:
     dfs = sorted(paths)
     frames = []
@@ -54,9 +55,7 @@ def resolve_observit_csv(path: str) -> str:
         pattern = os.path.join(path, "dataset_*.csv")
         files = sorted(glob.glob(pattern))
         if not files:
-            raise FileNotFoundError(
-                f"No dataset_*.csv under {path}. Run dataset_builder.py first."
-            )
+            raise FileNotFoundError(f"No dataset_*.csv under {path}. Run dataset_builder.py first.")
         merged_path = os.path.join(path, "_merged_observit.csv")
         logger.info("Merging %d CSV files → %s", len(files), merged_path)
         _merge_csv_paths(files, merged_path)
@@ -110,10 +109,12 @@ def enrich_with_loki(
                 w.x_logs = torch.zeros((N, 8), dtype=torch.float)
                 continue
 
-            feats = np.stack([
-                extract_log_features(log_map.get(svc), window_seconds=window_seconds)
-                for svc in node_names
-            ])
+            feats = np.stack(
+                [
+                    extract_log_features(log_map.get(svc), window_seconds=window_seconds)
+                    for svc in node_names
+                ]
+            )
             w.x_logs = torch.from_numpy(feats)
             enriched += 1
 
@@ -145,7 +146,7 @@ def load_observit(
     snapshots = builder.build_snapshots()
     if not snapshots:
         raise RuntimeError(
-            "No snapshots built — check CSV columns (timestamp, pod, features, label, root_cause)."
+            "No snapshots built - check CSV columns (timestamp, pod, features, label, root_cause)."
         )
 
     windows = builder.create_sliding_windows(snapshots, window_size)
@@ -164,7 +165,7 @@ def load_observit(
 
     if not labeled:
         raise RuntimeError(
-            "No labeled windows — ensure chaos experiments set root_cause during anomaly period."
+            "No labeled windows - ensure chaos experiments set root_cause during anomaly period."
         )
 
     node_names = builder.get_node_names()
@@ -173,7 +174,9 @@ def load_observit(
         logger.info("Fetching Loki log features from %s (ns=%s)", loki_url, loki_namespace)
         window_seconds = window_size * 2.0
         labeled = enrich_with_loki(
-            labeled, node_names, loki_url,
+            labeled,
+            node_names,
+            loki_url,
             namespace=loki_namespace,
             window_seconds=window_seconds,
         )

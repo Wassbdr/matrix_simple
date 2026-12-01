@@ -52,8 +52,11 @@ logger = logging.getLogger(__name__)
 def _split_and_scale(data_list, name_to_idx, seed: int):
     base = [_clone_pyg_data(d) for d in data_list]
     train, test = stratified_split_shuffle(
-        base, train_ratio=0.8, name_to_idx=name_to_idx,
-        seed=seed, keep_at_least_one_in_test=True,
+        base,
+        train_ratio=0.8,
+        name_to_idx=name_to_idx,
+        seed=seed,
+        keep_at_least_one_in_test=True,
     )
     scaler = GraphBuilder.fit_scaler(train)
     return (
@@ -64,19 +67,33 @@ def _split_and_scale(data_list, name_to_idx, seed: int):
 
 
 def _train_one(
-    train_data, test_data, node_names, edge_index, device,
-    seed: int, hidden_dim: int, epochs: int, k_target: int,
+    train_data,
+    test_data,
+    node_names,
+    edge_index,
+    device,
+    seed: int,
+    hidden_dim: int,
+    epochs: int,
+    k_target: int,
     contrastive_warmup: int,
 ):
     """Train STA with a forced k, return (model, y_true, y_logits, metrics)."""
     set_all_seeds(seed)
     import rca_pipeline.benchmark_real as br
+
     original_k = br.get_optimal_k
     br.get_optimal_k = lambda _n: k_target
     try:
         result = train_and_eval_sta(
-            train_data, test_data, node_names, edge_index, device,
-            hidden_dim=hidden_dim, epochs=epochs, seed=seed,
+            train_data,
+            test_data,
+            node_names,
+            edge_index,
+            device,
+            hidden_dim=hidden_dim,
+            epochs=epochs,
+            seed=seed,
             contrastive_warmup=contrastive_warmup,
         )
     finally:
@@ -89,13 +106,27 @@ def _train_one(
     # deterministically so we can extract the state_dict (the per-seed
     # training above is already deterministic with set_all_seeds).
     # We just need to re-run the training once more to capture the model.
-    return y_true, y_logits, {"avg1": float(m["avg1"]), "mrr": float(m["mrr"]),
-                              "avg3": float(m["avg3"]), "avg5": float(m["avg5"])}
+    return (
+        y_true,
+        y_logits,
+        {
+            "avg1": float(m["avg1"]),
+            "mrr": float(m["mrr"]),
+            "avg3": float(m["avg3"]),
+            "avg5": float(m["avg5"]),
+        },
+    )
 
 
 def _train_and_capture(
-    train_data, node_names, edge_index, device,
-    seed: int, hidden_dim: int, epochs: int, k_target: int,
+    train_data,
+    node_names,
+    edge_index,
+    device,
+    seed: int,
+    hidden_dim: int,
+    epochs: int,
+    k_target: int,
     contrastive_warmup: int,
 ) -> SelectThenAnalyze:
     """Re-train STA with the same recipe and return the trained model object.
@@ -112,14 +143,18 @@ def _train_and_capture(
     N = len(node_names)
     F_ = train_data[0].x.size(1)
     model = SelectThenAnalyze(
-        num_features=F_, hidden_dim=hidden_dim, num_nodes=N, k=k_target,
+        num_features=F_,
+        hidden_dim=hidden_dim,
+        num_nodes=N,
+        k=k_target,
     ).to(device)
 
     anomalous = [d for d in train_data if d.root_cause[0] in name_to_idx]
     x_sup = torch.stack([d.x for d in anomalous]).to(device)
     y_sup = torch.tensor(
         [name_to_idx[d.root_cause[0]] for d in anomalous],
-        dtype=torch.long, device=device,
+        dtype=torch.long,
+        device=device,
     )
     ei = edge_index.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
@@ -127,7 +162,7 @@ def _train_and_capture(
         model.train()
         perm = torch.randperm(x_sup.size(0), device=device)
         for s in range(0, x_sup.size(0), 64):
-            idx = perm[s:s + 64]
+            idx = perm[s : s + 64]
             opt.zero_grad()
             logits_full, _, top_k, sel_logits = model(x_sup[idx], ei)
             yb = y_sup[idx]
@@ -152,12 +187,14 @@ def _export_reference_windows(data_list, bundle_dir: str) -> None:
     from pathlib import Path
 
     rows = np.concatenate(
-        [d.x.mean(dim=2).cpu().numpy() for d in data_list], axis=0  # [N,F] per window
+        [d.x.mean(dim=2).cpu().numpy() for d in data_list],
+        axis=0,  # [N,F] per window
     )
     n_features = rows.shape[1]
     cols = [f"f{i}" for i in range(n_features)]
     try:
         import pandas as pd
+
         Path(bundle_dir).mkdir(parents=True, exist_ok=True)
         out = Path(bundle_dir) / "reference_windows.parquet"
         pd.DataFrame(rows, columns=cols).to_parquet(out, index=False)
@@ -175,9 +212,11 @@ def main():
     parser.add_argument("--hpo-json", default=None)
     parser.add_argument("--seeds", default="42,123,7,1337,2025")
     parser.add_argument("--output-bundle", default=None)
-    parser.add_argument("--no-warmup", action="store_true",
-                        help="Force contrastive_warmup=0 (real-data guardrail).")
+    parser.add_argument(
+        "--no-warmup", action="store_true", help="Force contrastive_warmup=0 (real-data guardrail)."
+    )
     from rca_pipeline.config import TrainConfig, parse_args_with_config
+
     args = parse_args_with_config(parser, TrainConfig)
     for required in ("hpo_json", "output_bundle"):
         if getattr(args, required) is None:
@@ -193,10 +232,16 @@ def main():
     k_pct = int(bp["k_pct"])
     contrastive_warmup = 0 if args.no_warmup else int(bp.get("contrastive_warmup", 0))
     epochs = int(bp["epochs"])
-    logger.info("Best params: hidden_dim=%d k_pct=%d warmup=%d epochs=%d",
-                hidden_dim, k_pct, contrastive_warmup, epochs)
-    logger.info("Best HPO MRR=%.4f Avg@1=%.4f",
-                hpo["best_value_mrr"], hpo.get("best_avg1", float("nan")))
+    logger.info(
+        "Best params: hidden_dim=%d k_pct=%d warmup=%d epochs=%d",
+        hidden_dim,
+        k_pct,
+        contrastive_warmup,
+        epochs,
+    )
+    logger.info(
+        "Best HPO MRR=%.4f Avg@1=%.4f", hpo["best_value_mrr"], hpo.get("best_avg1", float("nan"))
+    )
 
     logger.info("Loading dataset from %s", args.dataset_dir)
     data_list, node_names, edge_index = load_observit(
@@ -219,9 +264,16 @@ def main():
         logger.info("=== seed=%d ===", seed)
         train, test, scaler = _split_and_scale(data_list, name_to_idx, seed)
         eval_result = _train_one(
-            train, test, node_names, edge_index, device,
-            seed=seed, hidden_dim=hidden_dim, epochs=epochs,
-            k_target=k_target, contrastive_warmup=contrastive_warmup,
+            train,
+            test,
+            node_names,
+            edge_index,
+            device,
+            seed=seed,
+            hidden_dim=hidden_dim,
+            epochs=epochs,
+            k_target=k_target,
+            contrastive_warmup=contrastive_warmup,
         )
         if eval_result is None:
             logger.warning("training failed for seed=%d", seed)
@@ -236,9 +288,15 @@ def main():
             best_seed = seed
             best_scaler = scaler
             best_model = _train_and_capture(
-                train, node_names, edge_index, device,
-                seed=seed, hidden_dim=hidden_dim, epochs=epochs,
-                k_target=k_target, contrastive_warmup=contrastive_warmup,
+                train,
+                node_names,
+                edge_index,
+                device,
+                seed=seed,
+                hidden_dim=hidden_dim,
+                epochs=epochs,
+                k_target=k_target,
+                contrastive_warmup=contrastive_warmup,
             )
 
     if best_model is None:
@@ -280,19 +338,27 @@ def main():
 
     # Wrap the persist + registry step in an MLflow run (no-op offline).
     with tracking.run(experiment="sta-sockshop", run_name="train_and_persist") as run_id:
-        tracking.log_params({
-            "hidden_dim": hidden_dim, "k": k_target, "epochs": epochs,
-            "contrastive_warmup": contrastive_warmup, "seeds": seeds,
-            "topology": args.topology, "n_windows": len(data_list),
-            "hpo_study_name": hpo.get("study_name"),
-        })
-        tracking.log_metrics({
-            "avg1_mean": training_info["avg1_mean"],
-            "avg1_std": training_info["avg1_std"],
-            "mrr_mean": training_info["mrr_mean"],
-            "mrr_std": training_info["mrr_std"],
-            "best_mrr": float(best_mrr),
-        })
+        tracking.log_params(
+            {
+                "hidden_dim": hidden_dim,
+                "k": k_target,
+                "epochs": epochs,
+                "contrastive_warmup": contrastive_warmup,
+                "seeds": seeds,
+                "topology": args.topology,
+                "n_windows": len(data_list),
+                "hpo_study_name": hpo.get("study_name"),
+            }
+        )
+        tracking.log_metrics(
+            {
+                "avg1_mean": training_info["avg1_mean"],
+                "avg1_std": training_info["avg1_std"],
+                "mrr_mean": training_info["mrr_mean"],
+                "mrr_std": training_info["mrr_std"],
+                "best_mrr": float(best_mrr),
+            }
+        )
 
         save_bundle(
             bundle_dir=args.output_bundle,
@@ -313,14 +379,19 @@ def main():
         # Register the bundle as a model version (alias=challenger); the
         # bundle dir IS the artifact (no pyfunc wrapping).
         version = tracking.register_model(
-            args.output_bundle, name="sta-sockshop", alias="challenger",
+            args.output_bundle,
+            name="sta-sockshop",
+            alias="challenger",
         )
         if version is not None:
             logger.info("Registered sta-sockshop v%s (alias=challenger)", version)
 
-    logger.info("Best seed=%d MRR=%.4f Avg@1=%.4f",
-                best_seed, best_mrr,
-                next(r["avg1"] for r in per_seed if r["seed"] == best_seed))
+    logger.info(
+        "Best seed=%d MRR=%.4f Avg@1=%.4f",
+        best_seed,
+        best_mrr,
+        next(r["avg1"] for r in per_seed if r["seed"] == best_seed),
+    )
 
 
 if __name__ == "__main__":

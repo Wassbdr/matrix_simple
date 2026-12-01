@@ -30,11 +30,18 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-METRIC_NAMES = ["cpu_usage", "memory_bytes", "network_rx", "network_tx",
-                "latency_p99", "error_rate"]
+METRIC_NAMES = [
+    "cpu_usage",
+    "memory_bytes",
+    "network_rx",
+    "network_tx",
+    "latency_p99",
+    "error_rate",
+]
 
 
 # --- distribution distances (Evidently-free fallback) ----------------------
+
 
 def _psi(ref: np.ndarray, cur: np.ndarray, bins: int = 10) -> float:
     """Population Stability Index between two 1-D samples."""
@@ -49,8 +56,9 @@ def _psi(ref: np.ndarray, cur: np.ndarray, bins: int = 10) -> float:
     return float(np.sum((c - r) * np.log(c / r)))
 
 
-def fallback_drift(reference: np.ndarray, current: np.ndarray,
-                   psi_threshold: float = 0.2) -> Dict[str, object]:
+def fallback_drift(
+    reference: np.ndarray, current: np.ndarray, psi_threshold: float = 0.2
+) -> Dict[str, object]:
     """Per-feature PSI; a feature is 'drifted' when PSI > threshold."""
     n_features = reference.shape[1]
     per_feature = {}
@@ -79,8 +87,9 @@ def evidently_drift(reference: np.ndarray, current: np.ndarray) -> Optional[Dict
     except ImportError:
         return None
 
-    cols = [METRIC_NAMES[f] if f < len(METRIC_NAMES) else f"f{f}"
-            for f in range(reference.shape[1])]
+    cols = [
+        METRIC_NAMES[f] if f < len(METRIC_NAMES) else f"f{f}" for f in range(reference.shape[1])
+    ]
     ref_df = pd.DataFrame(reference, columns=cols)
     cur_df = pd.DataFrame(current, columns=cols)
     report = Report(metrics=[DataDriftPreset()])
@@ -99,9 +108,9 @@ def evidently_drift(reference: np.ndarray, current: np.ndarray) -> Optional[Dict
 def _flatten_windows(arr: np.ndarray) -> np.ndarray:
     """[*, N, F, W] or [N, F, W] -> 2-D (samples, F) by averaging over time/nodes."""
     a = np.asarray(arr, dtype=np.float64)
-    if a.ndim == 4:        # [B, N, F, W]
+    if a.ndim == 4:  # [B, N, F, W]
         return a.mean(axis=(1, 3))
-    if a.ndim == 3:        # [N, F, W]
+    if a.ndim == 3:  # [N, F, W]
         return a.mean(axis=2)
     if a.ndim == 2:
         return a
@@ -122,7 +131,8 @@ def push_metrics(gateway: str, drift_share: float, n_drifted: int) -> None:
     Gauge("rca_drift_share", "Share of drifted features", registry=reg).set(drift_share)
     Gauge("rca_drift_features", "Count of drifted features", registry=reg).set(n_drifted)
     Gauge("rca_drift_detected", "1 if any feature drifted", registry=reg).set(
-        1.0 if n_drifted > 0 else 0.0)
+        1.0 if n_drifted > 0 else 0.0
+    )
     push_to_gateway(gateway, job="rca_drift", registry=reg)
     logger.info("Pushed drift metrics to %s (share=%.3f)", gateway, drift_share)
 
@@ -137,7 +147,7 @@ def _fetch_current(
     """Build the current sample with the same unit as the reference: one row
     per (node, sub-window). The lookback is sliced into ``sub_window_minutes``
     chunks; each chunk's [W,N,F] is time-averaged to [N,F] and stacked, so the
-    current sample has ``n_sub_windows * N`` rows — comparable to the
+    current sample has ``n_sub_windows * N`` rows - comparable to the
     reference's per-(node, training-window) rows (otherwise a single window
     gives only N≈14 points, far too few for a stable PSI)."""
     import time
@@ -163,8 +173,13 @@ def _fetch_current(
     return np.concatenate(rows, axis=0)  # [n_sub * N, F]
 
 
-def run(reference_path: str, lookback_hours: int, pushgateway: Optional[str],
-        prometheus_url: Optional[str], namespace: str) -> Dict[str, object]:
+def run(
+    reference_path: str,
+    lookback_hours: int,
+    pushgateway: Optional[str],
+    prometheus_url: Optional[str],
+    namespace: str,
+) -> Dict[str, object]:
     import pandas as pd
 
     reference = _flatten_windows(pd.read_parquet(reference_path).values)
@@ -174,8 +189,13 @@ def run(reference_path: str, lookback_hours: int, pushgateway: Optional[str],
     current = _fetch_current(prometheus_url, namespace, lookback_hours)
 
     res = evidently_drift(reference, current) or fallback_drift(reference, current)
-    logger.info("Drift: share=%.3f (%d/%d features, method=%s)",
-                res["drift_share"], res["n_drifted"], res["n_features"], res["method"])
+    logger.info(
+        "Drift: share=%.3f (%d/%d features, method=%s)",
+        res["drift_share"],
+        res["n_drifted"],
+        res["n_features"],
+        res["method"],
+    )
 
     if pushgateway:
         push_metrics(pushgateway, float(res["drift_share"]), int(res["n_drifted"]))
@@ -191,8 +211,7 @@ def main(argv=None) -> int:
     parser.add_argument("--prometheus-url", default=None)
     parser.add_argument("--namespace", default="sock-shop")
     args = parser.parse_args(argv)
-    run(args.reference, args.lookback_hours, args.pushgateway,
-        args.prometheus_url, args.namespace)
+    run(args.reference, args.lookback_hours, args.pushgateway, args.prometheus_url, args.namespace)
     return 0
 
 

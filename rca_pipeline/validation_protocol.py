@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-validation_protocol.py — Fixed, repeatable validation runs for RCAEval.
+validation_protocol.py - Fixed, repeatable validation runs for RCAEval.
 
 Runs a small matrix of configs and writes JSON outputs under rca_pipeline/validation_runs/.
 Then prints a compact summary table (Avg@1, MRR, NDCG@3) per dataset/method.
 
-Sockshop: only ``metrics_only`` is executed; MM configs write a stub JSON (skipped) — see
+Sockshop: only ``metrics_only`` is executed; MM configs write a stub JSON (skipped) - see
 docs/PAPER_BENCHMARKS.md.
 """
 
@@ -40,7 +40,7 @@ class ProtocolPreset:
 PRESETS: Dict[str, ProtocolPreset] = {
     # Fast sanity check (quick iteration)
     "smoke": ProtocolPreset("smoke", "42,123", "20", "20"),
-    # Reference comparison — 5 seeds for more stable CIs
+    # Reference comparison - 5 seeds for more stable CIs
     "long": ProtocolPreset("long", "42,123,7,1337,2025", "100", "0"),
     # Extended: 10 seeds for paper-grade statistical power
     "paper": ProtocolPreset("paper", "42,123,7,1337,2025,314,555,888,999,4242", "100", "0"),
@@ -102,7 +102,9 @@ def main() -> None:
     datasets = ["trainticket", "online-boutique", "sockshop"]
     preset_name = os.environ.get("RCA_VAL_PRESET", "smoke").lower()
     if preset_name not in PRESETS:
-        raise ValueError(f"Unknown RCA_VAL_PRESET='{preset_name}'. Choose from: {list(PRESETS.keys())}")
+        raise ValueError(
+            f"Unknown RCA_VAL_PRESET='{preset_name}'. Choose from: {list(PRESETS.keys())}"
+        )
     preset = PRESETS[preset_name]
 
     # Explicit env overrides remain available.
@@ -125,7 +127,9 @@ def main() -> None:
             out_json = OUT_DIR / f"{ds}__{cfg.name}.json"
             if ds == "sockshop" and cfg.name in MM_RUN_NAMES:
                 stub = _build_mm_skipped_stub(ds)
-                out_json.write_text(json.dumps(stub, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                out_json.write_text(
+                    json.dumps(stub, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+                )
                 print(
                     f"\n=== SKIP {ds} :: {cfg.name} "
                     f"(MM not in scope for sockshop; stub written to {out_json.name}) ==="
@@ -171,13 +175,14 @@ def main() -> None:
             r = results[ds].get(cfg.name, {})
             sta = r.get("STA")
             gat = r.get("GATv2")
+
             def fmt(x):
                 if x is None:
                     return "n/a"
                 return f"{x[0]:.3f}/{x[1]:.3f}/{x[2]:.3f}"
+
             print(f"  {cfg.name:14s}  STA={fmt(sta):18s}  GATv2={fmt(gat):18s}")
 
 
 if __name__ == "__main__":
     main()
-

@@ -3,7 +3,7 @@
 # build (see serving/Dockerfile).
 -c constraints-cpu.txt
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.0.1+cpu
+torch==2.2.2+cpu
 torch_geometric
 numpy
 pandas>=2.0

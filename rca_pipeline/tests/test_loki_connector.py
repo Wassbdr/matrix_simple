@@ -25,7 +25,10 @@ def _mk_stream(svc: str, lines):
 
 
 def test_query_range_parses_success():
-    fake = {"status": "success", "data": {"result": [_mk_stream("carts", ["ERROR boom", "INFO ok"])]}}
+    fake = {
+        "status": "success",
+        "data": {"result": [_mk_stream("carts", ["ERROR boom", "INFO ok"])]},
+    }
     with patch("rca_pipeline.loki_connector.requests.get", return_value=_FakeResp(fake)):
         cli = LokiClient("http://loki:3100")
         out = cli.query_range('{namespace="sock-shop"}', 0, 1)
@@ -40,7 +43,9 @@ def test_fetch_lines_by_service_falls_back_labels():
         calls.append(params["query"])
         # Succeed only when the container label is used.
         if 'container="carts"' in params["query"]:
-            return _FakeResp({"status": "success", "data": {"result": [_mk_stream("carts", ["ERROR x"])]}})
+            return _FakeResp(
+                {"status": "success", "data": {"result": [_mk_stream("carts", ["ERROR x"])]}}
+            )
         return _FakeResp({"status": "success", "data": {"result": []}})
 
     with patch("rca_pipeline.loki_connector.requests.get", side_effect=fake_get):

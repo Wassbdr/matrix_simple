@@ -46,8 +46,11 @@ logger = logging.getLogger(__name__)
 def _split_and_scale(data_list, name_to_idx, seed: int):
     base = [_clone_pyg_data(d) for d in data_list]
     train, test = stratified_split_shuffle(
-        base, train_ratio=0.8, name_to_idx=name_to_idx,
-        seed=seed, keep_at_least_one_in_test=True,
+        base,
+        train_ratio=0.8,
+        name_to_idx=name_to_idx,
+        seed=seed,
+        keep_at_least_one_in_test=True,
     )
     scaler = GraphBuilder.fit_scaler(train)
     return (
@@ -72,7 +75,7 @@ def make_objective(train_data, test_data, node_names, edge_index, device, seed: 
         contrastive_warmup = trial.suggest_categorical("contrastive_warmup", [0, 5])
         epochs = trial.suggest_int("epochs", 20, 50, step=10)
         # Reported for posterity (these are not yet wired through
-        # train_and_eval_sta's signature — lr/wd/batch are hardcoded inside).
+        # train_and_eval_sta's signature - lr/wd/batch are hardcoded inside).
         trial.suggest_float("lr_proxy", 1e-4, 5e-3, log=True)
         trial.suggest_float("wd_proxy", 1e-6, 1e-3, log=True)
         trial.suggest_float("gib_beta_max_proxy", 0.05, 0.5)
@@ -81,12 +84,19 @@ def make_objective(train_data, test_data, node_names, edge_index, device, seed: 
         original_k = get_optimal_k
         target_k = max(2, int(round(N * k_pct / 100)))
         import rca_pipeline.benchmark_real as br
+
         br.get_optimal_k = lambda _n: target_k
 
         try:
             result = train_and_eval_sta(
-                train_data, test_data, node_names, edge_index, device,
-                hidden_dim=hidden_dim, epochs=epochs, seed=seed,
+                train_data,
+                test_data,
+                node_names,
+                edge_index,
+                device,
+                hidden_dim=hidden_dim,
+                epochs=epochs,
+                seed=seed,
                 contrastive_warmup=contrastive_warmup,
             )
             if result is None:
@@ -111,14 +121,18 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-trials", type=int, default=50)
     parser.add_argument("--study-name", default="sta_sockshop_n14")
-    parser.add_argument("--storage",
-                        default="sqlite:///results_transmission/hpo_sta_sockshop.db",
-                        help="Optuna storage URL.")
+    parser.add_argument(
+        "--storage",
+        default="sqlite:///results_transmission/hpo_sta_sockshop.db",
+        help="Optuna storage URL.",
+    )
     # required-ness checked after parsing so the value may come from --config
     parser.add_argument("--output-json", default=None)
-    parser.add_argument("--timeout-seconds", type=int, default=None,
-                        help="Wall-clock timeout for the whole study.")
+    parser.add_argument(
+        "--timeout-seconds", type=int, default=None, help="Wall-clock timeout for the whole study."
+    )
     from rca_pipeline.config import HPOConfig, parse_args_with_config
+
     args = parse_args_with_config(parser, HPOConfig)
     if args.output_json is None:
         parser.error("--output-json is required (CLI flag or --config)")
@@ -182,8 +196,10 @@ def main():
             "value_mrr": float(t.value),
             "avg1": float(t.user_attrs.get("avg1", float("nan"))),
             "k": int(t.user_attrs.get("k", -1)),
-            "params": {k: (float(v) if isinstance(v, (np.floating, np.integer)) else v)
-                       for k, v in t.params.items()},
+            "params": {
+                k: (float(v) if isinstance(v, (np.floating, np.integer)) else v)
+                for k, v in t.params.items()
+            },
         }
         for t in top10
     ]
@@ -202,7 +218,8 @@ def main():
         "elapsed_seconds": elapsed,
         "best_value_mrr": float(study.best_value) if completed else None,
         "best_avg1": float(study.best_trial.user_attrs.get("avg1", float("nan")))
-                     if completed else None,
+        if completed
+        else None,
         "best_params": dict(study.best_params) if completed else {},
         "param_importances": importances,
         "top10_trials": top10_serialized,
@@ -210,9 +227,14 @@ def main():
     with open(args.output_json, "w") as f:
         json.dump(out, f, indent=2)
     logger.info("Wrote %s", args.output_json)
-    logger.info("Best MRR=%.4f Avg@1=%.4f after %d/%d completed trials in %.1fs",
-                out["best_value_mrr"] or 0.0, out["best_avg1"] or 0.0,
-                len(completed), args.n_trials, elapsed)
+    logger.info(
+        "Best MRR=%.4f Avg@1=%.4f after %d/%d completed trials in %.1fs",
+        out["best_value_mrr"] or 0.0,
+        out["best_avg1"] or 0.0,
+        len(completed),
+        args.n_trials,
+        elapsed,
+    )
 
 
 if __name__ == "__main__":

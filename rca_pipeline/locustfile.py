@@ -5,11 +5,13 @@ from locust import HttpUser, between, task
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 class RCAUser(HttpUser):
     """
     Simulates a user visiting the frontend with an 80/20 read/write ratio
     to solicit the database asynchronously.
     """
+
     wait_time = between(1, 4)
 
     @task(4)

@@ -21,4 +21,3 @@ def test_available_datasets_detects_re2_tt_layout():
 if __name__ == "__main__":
     test_available_datasets_detects_re2_tt_layout()
     print("ok: test_rcaeval_loader_mapping")
-

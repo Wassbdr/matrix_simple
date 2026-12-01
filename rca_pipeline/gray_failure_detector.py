@@ -1,19 +1,19 @@
 """
-gray_failure_detector.py — Gray failure detection inspired by GrayScope (FSE 2024).
+gray_failure_detector.py - Gray failure detection inspired by GrayScope (FSE 2024).
 
 Gray failures: 39% of production incidents (2025). Observable as collective
-temporal-intermetric anomalies (Chandola 2009 / Zamanzadeh 2024) — individual
+temporal-intermetric anomalies (Chandola 2009 / Zamanzadeh 2024) - individual
 metrics stay within SLA thresholds while their joint correlation degrades.
 
 Four detection mechanisms:
     1. P99/P50 ratio  (micro-stutter: CPU steal, L3 contention, GC pauses, CFS throttle)
     2. Inter-metric decorrelation  (Pearson corr(cpu, latency) break on sliding window)
-    3. Monotone trend  (Mann-Kendall on memory — detects nascent Metastable Failures)
-    4. Limplock signal  (queue_depth_rate / cpu_usage — Google 2023)
+    3. Monotone trend  (Mann-Kendall on memory - detects nascent Metastable Failures)
+    4. Limplock signal  (queue_depth_rate / cpu_usage - Google 2023)
 
 References:
     GrayScope (FSE 2024), GREYBOUND (ATC 2025), Limplock (Google 2023),
-    Bronson et al. (OSDI 2022 — Metastable Failures)
+    Bronson et al. (OSDI 2022 - Metastable Failures)
 """
 
 from __future__ import annotations
@@ -26,13 +26,14 @@ import numpy as np
 class GrayScore(NamedTuple):
     is_gray: bool
     confidence: float
-    mechanism: str            # "p99_p50" | "decorrelation" | "trend" | "limplock" | "none"
+    mechanism: str  # "p99_p50" | "decorrelation" | "trend" | "limplock" | "none"
     affected_nodes: List[int]
 
 
 # ---------------------------------------------------------------------------
 # 1. P99/P50 micro-stutter detector
 # ---------------------------------------------------------------------------
+
 
 def detect_p99_p50(
     window: np.ndarray,
@@ -42,7 +43,7 @@ def detect_p99_p50(
     Per-node ratio of P99 to P50 across the time axis.
 
     Args:
-        window: [N, W] — one metric (typically latency) for N nodes over W steps.
+        window: [N, W] - one metric (typically latency) for N nodes over W steps.
         threshold: ratio above which a node is flagged.
     Returns:
         (triggered, max_ratio, flagged_node_indices)
@@ -62,6 +63,7 @@ def detect_p99_p50(
 # 2. Inter-metric decorrelation
 # ---------------------------------------------------------------------------
 
+
 def detect_decorrelation(
     window_mts: np.ndarray,
     baseline_corr: Optional[np.ndarray] = None,
@@ -71,8 +73,8 @@ def detect_decorrelation(
     Detect inter-metric correlation break.
 
     Args:
-        window_mts: [N, F, W] — all features for N nodes.
-        baseline_corr: [F, F] — healthy baseline correlation.
+        window_mts: [N, F, W] - all features for N nodes.
+        baseline_corr: [F, F] - healthy baseline correlation.
         drop_threshold: mean absolute correlation drop trigger.
     Returns:
         (triggered, mean_drop, affected_nodes)
@@ -105,6 +107,7 @@ def detect_decorrelation(
 # 3. Monotone trend (Mann-Kendall)
 # ---------------------------------------------------------------------------
 
+
 def _mann_kendall_s(x: np.ndarray) -> float:
     n = len(x)
     s = 0
@@ -123,7 +126,7 @@ def detect_trend(
     Mann-Kendall trend on per-node metric (e.g. memory).
 
     Args:
-        window: [N, W] — one metric for N nodes.
+        window: [N, W] - one metric for N nodes.
         mk_threshold: |S/Smax| above which trend is declared.
     Returns:
         (triggered, max_mk, affected_nodes)
@@ -145,6 +148,7 @@ def detect_trend(
 # 4. Limplock signal (Google 2023)
 # ---------------------------------------------------------------------------
 
+
 def detect_limplock(
     queue_depth_rate: np.ndarray,
     cpu_usage: np.ndarray,
@@ -154,8 +158,8 @@ def detect_limplock(
     Limplock: queue depth grows while CPU stays flat.
 
     Args:
-        queue_depth_rate: [N, W] — derivative of queue depth.
-        cpu_usage: [N, W] — CPU utilization.
+        queue_depth_rate: [N, W] - derivative of queue depth.
+        cpu_usage: [N, W] - CPU utilization.
         threshold: ratio of mean(queue_depth_rate) / mean(cpu) above which flagged.
     """
     N, W = queue_depth_rate.shape
@@ -175,6 +179,7 @@ def detect_limplock(
 # Composite detector
 # ---------------------------------------------------------------------------
 
+
 def detect_gray_failure(
     window_mts: np.ndarray,
     latency_idx: int = 4,
@@ -191,7 +196,7 @@ def detect_gray_failure(
     Run all 4 detectors and return the first triggered mechanism.
 
     Args:
-        window_mts: [N, F, W] — node × feature × time.
+        window_mts: [N, F, W] - node × feature × time.
         latency_idx, memory_idx, cpu_idx: feature indices.
         queue_depth_idx: feature index for queue depth (optional, enables Limplock).
         baseline_corr: [F, F] healthy baseline.
@@ -275,8 +280,13 @@ if __name__ == "__main__":
     limplock_data[7, 5, :] = np.linspace(0, 100, W6)  # growing queue depth
     r = detect_gray_failure(
         limplock_data,
-        cpu_idx=0, memory_idx=1, latency_idx=4, queue_depth_idx=5,
-        p99_threshold=10.0, decorr_threshold=0.8, trend_threshold=0.9,  # disable other detectors
+        cpu_idx=0,
+        memory_idx=1,
+        latency_idx=4,
+        queue_depth_idx=5,
+        p99_threshold=10.0,
+        decorr_threshold=0.8,
+        trend_threshold=0.9,  # disable other detectors
         limplock_threshold=5.0,
     )
     assert r.is_gray and r.mechanism == "limplock", f"expected limplock via composite: {r}"

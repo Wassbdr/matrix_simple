@@ -31,6 +31,7 @@ import numpy as np
 
 # ── Helpers ──────────────────────────────────────────────────────────
 
+
 def _load_dataset(path: str):
     payload = torch.load(path, weights_only=False)
     if isinstance(payload, dict):
@@ -44,9 +45,11 @@ def _load_model(ckpt_path: str, arch: str, N: int, F_: int, hidden_dim: int, k: 
     hd = ckpt.get("hidden_dim", hidden_dim)
     if arch == "late":
         from model import SpatioTemporalRCA
+
         model = SpatioTemporalRCA(num_features=F_, hidden_dim=hd, num_nodes=N)
     else:
         from model_sta import SelectThenAnalyze
+
         k_ = ckpt.get("k", k)
         model = SelectThenAnalyze(num_features=F_, hidden_dim=hd, num_nodes=N, k=k_)
     model.load_state_dict(state)
@@ -87,8 +90,11 @@ def _compute_layout(G, node_names: list):
     k8s_set = {"frontend", "auth", "backend", "cache", "database"}
     if set(node_names) == k8s_set:
         name_to_pos = {
-            "frontend": (0.5, 0.9), "auth": (0.15, 0.5), "backend": (0.85, 0.5),
-            "cache": (0.65, 0.1), "database": (1.05, 0.1),
+            "frontend": (0.5, 0.9),
+            "auth": (0.15, 0.5),
+            "backend": (0.85, 0.5),
+            "cache": (0.65, 0.1),
+            "database": (1.05, 0.1),
         }
         return {i: name_to_pos[n] for i, n in enumerate(node_names)}
     return nx.spring_layout(G, seed=42, k=2.0 / max(1, len(node_names) ** 0.5))
@@ -96,17 +102,33 @@ def _compute_layout(G, node_names: list):
 
 # ── Drawing ──────────────────────────────────────────────────────────
 
+
 def _draw_topology(ax, G, layout, node_names):
     """Left panel: plain topology with node labels."""
     N = len(node_names)
     colors = plt.cm.Set3(np.linspace(0, 1, max(N, 3)))[:N]
-    nx.draw_networkx_nodes(G, layout, ax=ax, node_color=colors, node_size=2500,
-                           alpha=0.9, edgecolors="white", linewidths=2)
-    nx.draw_networkx_edges(G, layout, ax=ax, width=2, alpha=0.4, arrowsize=18,
-                           edge_color="#7f8c8d", connectionstyle="arc3,rad=0.05")
+    nx.draw_networkx_nodes(
+        G,
+        layout,
+        ax=ax,
+        node_color=colors,
+        node_size=2500,
+        alpha=0.9,
+        edgecolors="white",
+        linewidths=2,
+    )
+    nx.draw_networkx_edges(
+        G,
+        layout,
+        ax=ax,
+        width=2,
+        alpha=0.4,
+        arrowsize=18,
+        edge_color="#7f8c8d",
+        connectionstyle="arc3,rad=0.05",
+    )
     labels = {i: n for i, n in enumerate(node_names)}
-    nx.draw_networkx_labels(G, layout, labels=labels, ax=ax, font_size=8,
-                            font_weight="bold")
+    nx.draw_networkx_labels(G, layout, labels=labels, ax=ax, font_size=8, font_weight="bold")
     ax.set_title("Graph Topology", fontsize=12, fontweight="bold", pad=12)
     ax.axis("off")
 
@@ -117,35 +139,70 @@ def _draw_heatmap(ax, G, layout, node_names, probs, predicted, correct):
     cmap = plt.cm.YlOrRd
     sizes = [2000 + 2500 * probs[i] for i in range(N)]
     nodes_plot = nx.draw_networkx_nodes(
-        G, layout, ax=ax, node_color=probs.tolist(), cmap=cmap,
-        node_size=sizes, alpha=0.9, edgecolors="black", linewidths=2,
-        vmin=0.0, vmax=1.0,
+        G,
+        layout,
+        ax=ax,
+        node_color=probs.tolist(),
+        cmap=cmap,
+        node_size=sizes,
+        alpha=0.9,
+        edgecolors="black",
+        linewidths=2,
+        vmin=0.0,
+        vmax=1.0,
     )
     # Highlight predicted node
     pred_idx = node_names.index(predicted)
     border = "#27ae60" if correct else "#e74c3c"
-    nx.draw_networkx_nodes(G, layout, ax=ax, nodelist=[pred_idx],
-                           node_color=[probs[pred_idx]], cmap=cmap,
-                           node_size=[sizes[pred_idx] + 400], alpha=1.0,
-                           edgecolors=border, linewidths=3.5, vmin=0.0, vmax=1.0)
-    nx.draw_networkx_edges(G, layout, ax=ax, width=1.8, alpha=0.35, arrowsize=16,
-                           edge_color="#7f8c8d", connectionstyle="arc3,rad=0.05")
+    nx.draw_networkx_nodes(
+        G,
+        layout,
+        ax=ax,
+        nodelist=[pred_idx],
+        node_color=[probs[pred_idx]],
+        cmap=cmap,
+        node_size=[sizes[pred_idx] + 400],
+        alpha=1.0,
+        edgecolors=border,
+        linewidths=3.5,
+        vmin=0.0,
+        vmax=1.0,
+    )
+    nx.draw_networkx_edges(
+        G,
+        layout,
+        ax=ax,
+        width=1.8,
+        alpha=0.35,
+        arrowsize=16,
+        edge_color="#7f8c8d",
+        connectionstyle="arc3,rad=0.05",
+    )
     labels = {i: f"{n}\nP={probs[i]:.3f}" for i, n in enumerate(node_names)}
-    nx.draw_networkx_labels(G, layout, labels=labels, ax=ax, font_size=7,
-                            font_weight="bold")
+    nx.draw_networkx_labels(G, layout, labels=labels, ax=ax, font_size=7, font_weight="bold")
     plt.colorbar(nodes_plot, ax=ax, shrink=0.6, pad=0.02, label="Root Cause Probability")
     status = "CORRECT" if correct else "INCORRECT"
-    ax.set_title(f"RCA Prediction: {predicted.upper()} ({status})",
-                 fontsize=12, fontweight="bold", pad=12,
-                 color="#27ae60" if correct else "#e74c3c")
+    ax.set_title(
+        f"RCA Prediction: {predicted.upper()} ({status})",
+        fontsize=12,
+        fontweight="bold",
+        pad=12,
+        color="#27ae60" if correct else "#e74c3c",
+    )
     ax.axis("off")
 
 
 # ── Entry point ──────────────────────────────────────────────────────
 
-def visualize_dual(checkpoint: str, dataset_path: str, arch: str = "late",
-                   hidden_dim: int = 32, k: int = 5,
-                   output: str = "graph_heatmap.png"):
+
+def visualize_dual(
+    checkpoint: str,
+    dataset_path: str,
+    arch: str = "late",
+    hidden_dim: int = 32,
+    k: int = 5,
+    output: str = "graph_heatmap.png",
+):
     dataset, payload_names = _load_dataset(dataset_path)
     sample = dataset[0]
     N = sample.x.size(0)
@@ -155,6 +212,7 @@ def visualize_dual(checkpoint: str, dataset_path: str, arch: str = "late",
         node_names = payload_names
     else:
         from common import NODE_NAMES
+
         node_names = NODE_NAMES
     assert len(node_names) == N
 
@@ -188,13 +246,19 @@ def visualize_dual(checkpoint: str, dataset_path: str, arch: str = "late",
 
     color = "#27ae60" if correct else "#e74c3c"
     symbol = "OK" if correct else "WRONG"
-    fig.text(0.5, 0.02,
-             f"Actual: {actual_rc.upper()}  |  Predicted: {predicted_rc.upper()}  [{symbol}]",
-             ha="center", fontsize=13, fontweight="bold", color=color,
-             bbox=dict(boxstyle="round,pad=0.5", facecolor="white",
-                       edgecolor=color, alpha=0.9))
-    fig.suptitle("Root Cause Analysis — Topology & Prediction",
-                 fontsize=15, fontweight="bold", y=0.97)
+    fig.text(
+        0.5,
+        0.02,
+        f"Actual: {actual_rc.upper()}  |  Predicted: {predicted_rc.upper()}  [{symbol}]",
+        ha="center",
+        fontsize=13,
+        fontweight="bold",
+        color=color,
+        bbox=dict(boxstyle="round,pad=0.5", facecolor="white", edgecolor=color, alpha=0.9),
+    )
+    fig.suptitle(
+        "Root Cause Analysis - Topology & Prediction", fontsize=15, fontweight="bold", y=0.97
+    )
     plt.tight_layout(rect=[0, 0.06, 1, 0.94])
     plt.savefig(output, dpi=200, bbox_inches="tight", facecolor=fig.get_facecolor())
     print(f"Saved to {output}")
@@ -210,5 +274,4 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=str, default="graph_heatmap.png")
     args = parser.parse_args()
 
-    visualize_dual(args.checkpoint, args.dataset, args.arch, args.hidden_dim, args.k,
-                   args.output)
+    visualize_dual(args.checkpoint, args.dataset, args.arch, args.hidden_dim, args.k, args.output)

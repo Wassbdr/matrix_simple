@@ -32,6 +32,7 @@ def test_register_model_noop_when_disabled(monkeypatch):
 def test_uri_set_but_mlflow_missing_disables(monkeypatch):
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
     import builtins
+
     real_import = builtins.__import__
 
     def fake_import(name, *args, **kwargs):

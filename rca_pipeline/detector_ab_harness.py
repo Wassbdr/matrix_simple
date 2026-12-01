@@ -37,6 +37,7 @@ from rca_pipeline.gray_failure_detector import detect_gray_failure
 # Synthetic scenario generators
 # ---------------------------------------------------------------------------
 
+
 def make_window(
     scenario: str,
     n_nodes: int,
@@ -76,14 +77,15 @@ def make_window(
         # Also distract the local model by adding modest noise on a few
         # other nodes so RC does not dominate by raw magnitude.
         lat = base[rc_idx, 4, :].copy()
-        # Two short tail spikes — enough for p99/p50 ratio, small in L2
+        # Two short tail spikes - enough for p99/p50 ratio, small in L2
         lat[-2] *= 4.0
         lat[-5] *= 3.5
         base[rc_idx, 4, :] = lat
         # Distractor noise on a few non-RC nodes
         distractor_nodes = rng.choice(
             [i for i in range(n_nodes) if i != rc_idx],
-            size=min(3, n_nodes - 1), replace=False,
+            size=min(3, n_nodes - 1),
+            replace=False,
         )
         for d in distractor_nodes:
             base[d] += rng.normal(0, 0.4, size=(n_features, window_len))
@@ -93,19 +95,22 @@ def make_window(
     if scenario == "cascade":
         # RC stays nominal; downstream node has a huge latency spike
         downstream = (rc_idx + 1) % n_nodes
-        base[downstream, 4, window_len // 3:] += rng.uniform(10.0, 15.0,
-                                                              size=window_len - window_len // 3)
+        base[downstream, 4, window_len // 3 :] += rng.uniform(
+            10.0, 15.0, size=window_len - window_len // 3
+        )
         # Also bump error_rate on downstream (typical cascade signature)
-        base[downstream, 5, window_len // 3:] += rng.uniform(5.0, 8.0,
-                                                              size=window_len - window_len // 3)
+        base[downstream, 5, window_len // 3 :] += rng.uniform(
+            5.0, 8.0, size=window_len - window_len // 3
+        )
         return base
 
     raise ValueError(f"Unknown scenario: {scenario}")
 
 
 # ---------------------------------------------------------------------------
-# Mock model — produces per-node logits based on local feature magnitude
+# Mock model - produces per-node logits based on local feature magnitude
 # ---------------------------------------------------------------------------
+
 
 def mock_local_score_model(window: np.ndarray) -> np.ndarray:
     """
@@ -125,6 +130,7 @@ def mock_local_score_model(window: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # A/B evaluation
 # ---------------------------------------------------------------------------
+
 
 def ab_eval(
     scenario: str,
@@ -180,51 +186,75 @@ def ab_eval(
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scenarios", nargs="+",
-                        default=["hard", "gray", "cascade"],
-                        help="Synthetic scenarios to evaluate.")
+    parser.add_argument(
+        "--scenarios",
+        nargs="+",
+        default=["hard", "gray", "cascade"],
+        help="Synthetic scenarios to evaluate.",
+    )
     parser.add_argument("--n-nodes", type=int, default=14)
     parser.add_argument("--n-features", type=int, default=6)
     parser.add_argument("--window-len", type=int, default=30)
     parser.add_argument("--n-trials", type=int, default=200)
-    parser.add_argument("--boost", type=float, default=2.0,
-                        help="Score boost applied to nodes flagged by the detector.")
+    parser.add_argument(
+        "--boost",
+        type=float,
+        default=2.0,
+        help="Score boost applied to nodes flagged by the detector.",
+    )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output-json", type=str, default=None,
-                        help="Optional path to write results as JSON.")
+    parser.add_argument(
+        "--output-json", type=str, default=None, help="Optional path to write results as JSON."
+    )
     args = parser.parse_args()
 
-    print(f"\nA/B harness — mock local-score model vs. model + gray_failure_detector boost")
-    print(f"N={args.n_nodes}, F={args.n_features}, W={args.window_len}, "
-          f"trials={args.n_trials}, boost={args.boost}\n")
+    print(f"\nA/B harness - mock local-score model vs. model + gray_failure_detector boost")
+    print(
+        f"N={args.n_nodes}, F={args.n_features}, W={args.window_len}, "
+        f"trials={args.n_trials}, boost={args.boost}\n"
+    )
 
     header = f"{'scenario':<10} {'baseline':>10} {'boosted':>10} {'uplift':>10} {'trigger':>10}"
     print(header)
     print("-" * len(header))
     all_results = []
     for scenario in args.scenarios:
-        r = ab_eval(scenario, args.n_nodes, args.n_features, args.window_len,
-                    args.n_trials, args.boost, args.seed)
+        r = ab_eval(
+            scenario,
+            args.n_nodes,
+            args.n_features,
+            args.window_len,
+            args.n_trials,
+            args.boost,
+            args.seed,
+        )
         all_results.append(r)
-        print(f"{r['scenario']:<10} {r['baseline_avg1']:>10.3f} "
-              f"{r['boosted_avg1']:>10.3f} {r['uplift']:>+10.3f} "
-              f"{r['detector_trigger_rate']:>10.3f}")
+        print(
+            f"{r['scenario']:<10} {r['baseline_avg1']:>10.3f} "
+            f"{r['boosted_avg1']:>10.3f} {r['uplift']:>+10.3f} "
+            f"{r['detector_trigger_rate']:>10.3f}"
+        )
     print()
 
     if args.output_json:
         import json
+
         with open(args.output_json, "w") as f:
-            json.dump({
-                "config": {
-                    "n_nodes": args.n_nodes,
-                    "n_features": args.n_features,
-                    "window_len": args.window_len,
-                    "n_trials": args.n_trials,
-                    "boost": args.boost,
-                    "seed": args.seed,
+            json.dump(
+                {
+                    "config": {
+                        "n_nodes": args.n_nodes,
+                        "n_features": args.n_features,
+                        "window_len": args.window_len,
+                        "n_trials": args.n_trials,
+                        "boost": args.boost,
+                        "seed": args.seed,
+                    },
+                    "results": all_results,
                 },
-                "results": all_results,
-            }, f, indent=2)
+                f,
+                indent=2,
+            )
         print(f"Wrote {args.output_json}")
 
 

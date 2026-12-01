@@ -107,7 +107,9 @@ def compare(old_payload: Dict[str, Any], new_payload: Dict[str, Any]) -> Dict[st
                 "delta": {
                     "top1": (None if old_top1 is None or new_top1 is None else new_top1 - old_top1),
                     "mrr": (None if old_mrr is None or new_mrr is None else new_mrr - old_mrr),
-                    "latency_ms": (None if old_lat is None or new_lat is None else new_lat - old_lat),
+                    "latency_ms": (
+                        None if old_lat is None or new_lat is None else new_lat - old_lat
+                    ),
                 },
             }
 

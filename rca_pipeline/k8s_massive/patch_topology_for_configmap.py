@@ -72,9 +72,9 @@ def patch_yaml(src: str) -> str:
     src = src.replace(
         "  template:\n    metadata:\n      labels:",
         "  template:\n    metadata:\n      annotations:\n"
-        "        prometheus.io/scrape: \"true\"\n"
-        "        prometheus.io/port: \"8000\"\n"
-        "        prometheus.io/path: \"/metrics\"\n"
+        '        prometheus.io/scrape: "true"\n'
+        '        prometheus.io/port: "8000"\n'
+        '        prometheus.io/path: "/metrics"\n'
         "      labels:",
     )
     out_lines = []
@@ -83,13 +83,17 @@ def patch_yaml(src: str) -> str:
     while i < len(lines):
         line = lines[i]
         out_lines.append(line)
-        if line.strip().startswith("- name:") and i + 1 < len(lines) and "image: rca-dummy-service" in lines[i + 1]:
+        if (
+            line.strip().startswith("- name:")
+            and i + 1 < len(lines)
+            and "image: rca-dummy-service" in lines[i + 1]
+        ):
             # We are on the container's `- name: <svcname>` line.
             # Skip the original image + imagePullPolicy lines (i+1, i+2)
             # then keep ports/env, then insert command + volumeMounts before resources.
             out_lines.append("        image: python:3.9-slim")
             out_lines.append("        imagePullPolicy: IfNotPresent")
-            out_lines.append("        command: [\"/bin/sh\", \"-c\"]")
+            out_lines.append('        command: ["/bin/sh", "-c"]')
             out_lines.append("        args:")
             out_lines.append("          - |")
             out_lines.append("            set -e")
@@ -106,7 +110,10 @@ def patch_yaml(src: str) -> str:
             out_lines.append("        - name: dummy-script")
             out_lines.append("          mountPath: /app")
             # Now append resources block + everything until the volumes-relevant area
-            while i < len(lines) and not (lines[i].strip().startswith("---") or lines[i].rstrip() == "      restartPolicy: Always"):
+            while i < len(lines) and not (
+                lines[i].strip().startswith("---")
+                or lines[i].rstrip() == "      restartPolicy: Always"
+            ):
                 # Detect end of containers section to insert volumes
                 # Heuristic: insert volumes right before the next top-level `---` separator,
                 # but inside the same template.spec

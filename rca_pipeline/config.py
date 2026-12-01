@@ -162,7 +162,9 @@ def parse_args_with_config(
 ) -> argparse.Namespace:
     """Add ``--config`` and parse with YAML-as-defaults precedence."""
     parser.add_argument(
-        "--config", type=str, default=None,
+        "--config",
+        type=str,
+        default=None,
         help="YAML config file; explicit CLI flags override its values.",
     )
     pre, _ = parser.parse_known_args(argv)
@@ -171,8 +173,6 @@ def parse_args_with_config(
         known_dests = {action.dest for action in parser._actions}
         unknown = sorted(set(overrides) - known_dests)
         if unknown:
-            raise SystemExit(
-                f"--config {pre.config}: keys not matching any CLI flag: {unknown}"
-            )
+            raise SystemExit(f"--config {pre.config}: keys not matching any CLI flag: {unknown}")
         parser.set_defaults(**overrides)
     return parser.parse_args(argv)

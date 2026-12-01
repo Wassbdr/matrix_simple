@@ -181,7 +181,9 @@ def _git_dirty(repo_root: Path) -> Optional[bool]:
         return None
 
 
-def build_manifest(repo_root: Path, artifacts: Optional[List[ArtifactSpec]] = None) -> Dict[str, object]:
+def build_manifest(
+    repo_root: Path, artifacts: Optional[List[ArtifactSpec]] = None
+) -> Dict[str, object]:
     if artifacts is None:
         artifacts = [
             ArtifactSpec(
@@ -249,10 +251,15 @@ def build_manifest(repo_root: Path, artifacts: Optional[List[ArtifactSpec]] = No
         artifact_rows.append(row)
 
         if spec.path == "rca_pipeline/benchmark_full_prepublish.json" and exists:
-            canonical_snapshot = _extract_simulated_snapshot(json.loads(p.read_text(encoding="utf-8")))
+            canonical_snapshot = _extract_simulated_snapshot(
+                json.loads(p.read_text(encoding="utf-8"))
+            )
 
     reconciliation_rows: List[Dict[str, object]] = []
-    for legacy_path in ["rca_pipeline/baseline_official.json", "rca_pipeline/baseline_official_compact.json"]:
+    for legacy_path in [
+        "rca_pipeline/baseline_official.json",
+        "rca_pipeline/baseline_official_compact.json",
+    ]:
         p = repo_root / legacy_path
         if not p.exists():
             continue
@@ -295,7 +302,9 @@ def main() -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     manifest = build_manifest(repo_root)
-    output_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    output_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
     manifest_hash = _sha256_file(output_path)
     sha_path = output_path.with_suffix(output_path.suffix + ".sha256")

@@ -1,8 +1,8 @@
 """End-to-end-ish cascade prior check on the real sock_shop N=14 topology.
 
-Reproduces the documented failure (SYNTHESE_FINALE §6.4) — root cause
+Reproduces the documented failure (SYNTHESE_FINALE §6.4) - root cause
 ``orders-db`` metric-quiet, downstream neighbors ``orders``/``front-end``
-loud — and verifies the prior blend recovers it to top-1. No training: the
+loud - and verifies the prior blend recovers it to top-1. No training: the
 prior is post-hoc, so this isolates the mechanism from model noise and runs
 in CI without any dataset.
 """
@@ -22,9 +22,9 @@ F, W = 6, 12
 
 def _cascade_window(idx, n):
     x = torch.zeros(n, F, W)
-    x[idx["orders"]] = 4.0       # loud downstream symptom
-    x[idx["front-end"]] = 3.0    # propagated upstream
-    x[idx["orders-db"]] = 0.10   # the actual root cause barely moves
+    x[idx["orders"]] = 4.0  # loud downstream symptom
+    x[idx["front-end"]] = 3.0  # propagated upstream
+    x[idx["orders-db"]] = 0.10  # the actual root cause barely moves
     torch.manual_seed(0)
     return x + 0.05 * torch.randn(n, F, W)
 
@@ -60,8 +60,8 @@ def test_blend_recovers_root_cause_to_top1():
         order = np.argsort(-p)
         return int(np.where(order == rc)[0][0]) + 1
 
-    assert rc_rank(0.0) > 1          # model alone misses it
-    assert rc_rank(0.7) == 1         # blend recovers it
+    assert rc_rank(0.0) > 1  # model alone misses it
+    assert rc_rank(0.7) == 1  # blend recovers it
     # Monotone improvement as the prior gains weight.
     assert rc_rank(0.7) <= rc_rank(0.3) <= rc_rank(0.0)
     # And the chosen node is the documented root cause.

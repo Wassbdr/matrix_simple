@@ -1,5 +1,5 @@
 """
-log_feature_extractor.py — 8 features from log text (Chain-of-Event FSE 2024).
+log_feature_extractor.py - 8 features from log text (Chain-of-Event FSE 2024).
 
 Features per node per window:
     0. error_freq:     count of ERROR/FATAL lines / total lines
@@ -73,16 +73,19 @@ def extract_log_features(
     has_restart = 1.0 if any(_RESTART_RE.search(l) for l in log_lines) else 0.0
     has_timeout = 1.0 if any(_TIMEOUT_RE.search(l) for l in log_lines) else 0.0
 
-    return np.array([
-        n_error / max(total, 1),
-        n_warn / max(total, 1),
-        total / max(window_seconds, 1e-3),
-        max_burst / max(total, 1),
-        len(unique_msgs) / max_unique_errors,
-        has_oom,
-        has_restart,
-        has_timeout,
-    ], dtype=np.float32)
+    return np.array(
+        [
+            n_error / max(total, 1),
+            n_warn / max(total, 1),
+            total / max(window_seconds, 1e-3),
+            max_burst / max(total, 1),
+            len(unique_msgs) / max_unique_errors,
+            has_oom,
+            has_restart,
+            has_timeout,
+        ],
+        dtype=np.float32,
+    )
 
 
 def extract_log_features_batch(
@@ -97,9 +100,7 @@ def extract_log_features_batch(
     Returns:
         np.ndarray of shape [N, 8].
     """
-    return np.stack([
-        extract_log_features(logs, window_seconds) for logs in logs_per_node
-    ])
+    return np.stack([extract_log_features(logs, window_seconds) for logs in logs_per_node])
 
 
 if __name__ == "__main__":

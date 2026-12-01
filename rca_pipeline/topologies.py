@@ -104,6 +104,7 @@ def _load_massive_n50() -> ServiceTopology:
     """
     import json
     from pathlib import Path
+
     p = Path(__file__).parent / "k8s_massive" / "topology_N50.json"
     if not p.exists():
         return None  # silently skip if generator artifact absent
@@ -127,7 +128,5 @@ if _MASSIVE_N50 is not None:
 def get_topology(name: str) -> ServiceTopology:
     key = name.lower().replace("-", "_")
     if key not in TOPOLOGIES:
-        raise ValueError(
-            f"Unknown topology '{name}'. Available: {sorted(TOPOLOGIES.keys())}"
-        )
+        raise ValueError(f"Unknown topology '{name}'. Available: {sorted(TOPOLOGIES.keys())}")
     return TOPOLOGIES[key]

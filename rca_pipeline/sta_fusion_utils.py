@@ -2,7 +2,6 @@
 Fusion helpers for STA selector/scorer calibration.
 """
 
-
 import numpy as np
 import torch
 

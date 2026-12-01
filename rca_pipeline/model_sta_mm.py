@@ -1,5 +1,5 @@
 """
-model_sta_mm.py — Multi-View Select-then-Analyze (variant _mm).
+model_sta_mm.py - Multi-View Select-then-Analyze (variant _mm).
 
 Multi-view inverse problem formulation:
     min_U ||U||_0  s.t.  Y^(m) ≈ g^(m)_phi(X)  for all m ∈ {metrics, logs, traces}
@@ -47,7 +47,9 @@ F_TRACE_DEFAULT = 6
 class _ModalityEncoder(nn.Module):
     def __init__(self, in_features: int, hidden_dim: int) -> None:
         super().__init__()
-        self.net = nn.Sequential(nn.Linear(in_features, hidden_dim), nn.LayerNorm(hidden_dim), nn.ReLU())
+        self.net = nn.Sequential(
+            nn.Linear(in_features, hidden_dim), nn.LayerNorm(hidden_dim), nn.ReLU()
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
@@ -55,11 +57,18 @@ class _ModalityEncoder(nn.Module):
 
 class _TemporalEncoder(nn.Module):
     """Conv1d + attention pooling for metric time-series (zero-hop)."""
+
     def __init__(self, num_features: int, hidden_dim: int, kernel_size: int = 3) -> None:
         super().__init__()
-        self.conv1 = nn.Conv1d(num_features, hidden_dim, kernel_size=kernel_size, padding=kernel_size // 2)
-        self.conv2 = nn.Conv1d(hidden_dim, hidden_dim, kernel_size=kernel_size, padding=kernel_size // 2)
-        self.attn = nn.Sequential(nn.Linear(hidden_dim, hidden_dim // 2), nn.Tanh(), nn.Linear(hidden_dim // 2, 1))
+        self.conv1 = nn.Conv1d(
+            num_features, hidden_dim, kernel_size=kernel_size, padding=kernel_size // 2
+        )
+        self.conv2 = nn.Conv1d(
+            hidden_dim, hidden_dim, kernel_size=kernel_size, padding=kernel_size // 2
+        )
+        self.attn = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim // 2), nn.Tanh(), nn.Linear(hidden_dim // 2, 1)
+        )
         self.norm = nn.BatchNorm1d(hidden_dim)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -74,9 +83,12 @@ class _TemporalEncoder(nn.Module):
 
 class _ModalitySelector(nn.Module):
     """Per-modality node scoring: h_m → logits [B, N]."""
+
     def __init__(self, hidden_dim: int) -> None:
         super().__init__()
-        self.mlp = nn.Sequential(nn.Linear(hidden_dim, hidden_dim), nn.ReLU(), nn.Linear(hidden_dim, 1))
+        self.mlp = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim), nn.ReLU(), nn.Linear(hidden_dim, 1)
+        )
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         """h: [B, N, H] -> [B, N]"""
@@ -90,6 +102,7 @@ class _CrossModalFusion(nn.Module):
     Learns how much to trust each modality per-node.  Missing modalities
     get zero logits and zero attention weight, so they don't affect fusion.
     """
+
     def __init__(self, n_modalities: int = 3, hidden_dim: int = 32) -> None:
         super().__init__()
         self.attn = nn.Sequential(
@@ -106,10 +119,10 @@ class _CrossModalFusion(nn.Module):
         Returns:
             fused_logits: [B, N]
         """
-        weights = self.attn(logits_stack)                                    # [B, N, M]
-        weights = weights * mask.unsqueeze(0).unsqueeze(0)                   # zero absent
+        weights = self.attn(logits_stack)  # [B, N, M]
+        weights = weights * mask.unsqueeze(0).unsqueeze(0)  # zero absent
         weights = F.softmax(weights + (1.0 - mask.unsqueeze(0).unsqueeze(0)) * -1e9, dim=-1)
-        return (logits_stack * weights).sum(dim=-1)                          # [B, N]
+        return (logits_stack * weights).sum(dim=-1)  # [B, N]
 
 
 class SelectThenAnalyze_MM(nn.Module):
@@ -173,8 +186,14 @@ class SelectThenAnalyze_MM(nn.Module):
         self.residual_alpha = nn.Parameter(torch.tensor(0.5))
         self._k_override = None
 
-        logger.info("SelectThenAnalyze_MM (multi-view): N=%d, k=%d, F_m=%d, F_l=%d, F_t=%d",
-                     num_nodes, k, F_metric, F_log, F_trace)
+        logger.info(
+            "SelectThenAnalyze_MM (multi-view): N=%d, k=%d, F_m=%d, F_l=%d, F_t=%d",
+            num_nodes,
+            k,
+            F_metric,
+            F_log,
+            F_trace,
+        )
 
     def _batch_edge_index(self, edge_index: torch.Tensor, B: int) -> torch.Tensor:
         if B <= 1:
@@ -212,16 +231,14 @@ class SelectThenAnalyze_MM(nn.Module):
             h_t = torch.zeros(B, N, self.hidden_dim, device=device)
 
         # ---- Per-modality selection logits ----
-        logits_m = self.metric_selector(h_m)                                 # [B, N]
+        logits_m = self.metric_selector(h_m)  # [B, N]
         logits_l = self.log_selector(h_l) if has_logs else torch.zeros(B, N, device=device)
         logits_t = self.trace_selector(h_t) if has_traces else torch.zeros(B, N, device=device)
 
         # ---- Cross-modal attention fusion ----
-        logits_stack = torch.stack([logits_m, logits_l, logits_t], dim=-1)   # [B, N, 3]
-        modality_mask = torch.tensor(
-            [1.0, float(has_logs), float(has_traces)], device=device
-        )
-        fused_logits = self.cross_fusion(logits_stack, modality_mask)        # [B, N]
+        logits_stack = torch.stack([logits_m, logits_l, logits_t], dim=-1)  # [B, N, 3]
+        modality_mask = torch.tensor([1.0, float(has_logs), float(has_traces)], device=device)
+        fused_logits = self.cross_fusion(logits_stack, modality_mask)  # [B, N]
 
         # ---- STE selection on fused logits ----
         # Feed fused logits through selector (which expects [B, N, H])
@@ -246,7 +263,7 @@ class SelectThenAnalyze_MM(nn.Module):
         sel_on_topk = torch.gather(fused_logits, 1, top_k)
         blended = (1.0 - alpha) * scores_sub + alpha * sel_on_topk
 
-        logits_full = torch.full((B, N), float('-inf'), device=device)
+        logits_full = torch.full((B, N), float("-inf"), device=device)
         logits_full.scatter_(1, top_k, blended)
 
         return logits_full, M_soft, top_k, sel_logits
@@ -263,11 +280,14 @@ if __name__ == "__main__":
     B, N, F_m, W, F_l, F_t, k = 2, 20, 5, 12, 8, 6, 5
     ei = torch.randint(0, N, (2, 40))
 
-    model = SelectThenAnalyze_MM(F_metric=F_m, F_log=F_l, F_trace=F_t,
-                                  hidden_dim=32, num_nodes=N, k=k)
+    model = SelectThenAnalyze_MM(
+        F_metric=F_m, F_log=F_l, F_trace=F_t, hidden_dim=32, num_nodes=N, k=k
+    )
     print(f"  Params: {sum(p.numel() for p in model.parameters()):,}")
 
-    lo, ms, tk, sl = model(torch.randn(B, N, F_m, W), torch.randn(B, N, F_l), torch.randn(B, N, F_t), ei)
+    lo, ms, tk, sl = model(
+        torch.randn(B, N, F_m, W), torch.randn(B, N, F_l), torch.randn(B, N, F_t), ei
+    )
     assert sl.shape == (B, N)
     assert tk.shape == (B, k)
     print(f"  Full MM:   sel_logits {sl.shape}, top_k {tk.shape}")

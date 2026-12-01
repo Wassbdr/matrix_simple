@@ -73,9 +73,28 @@ def _node_columns(df: pd.DataFrame, node: str, num_features: int) -> List[str]:
     return cols[:num_features]
 
 
-def baro_scores(
-    case_path: str, node_names: List[str], num_features: int
-) -> Optional[np.ndarray]:
+def baro_scores_from_arrays(normal: np.ndarray, anomalous: np.ndarray) -> np.ndarray:
+    """BARO on in-memory series: ``normal`` [N, F, T0] and ``anomalous`` [N, F, T1].
+
+    Same mechanism as :func:`baro_scores`: per node, the max RobustScaler
+    z-score of the anomalous period, scaled on that column's normal period.
+    """
+    if normal.shape[:2] != anomalous.shape[:2]:
+        raise ValueError(f"shape mismatch: normal={normal.shape} anomalous={anomalous.shape}")
+    normal = np.asarray(normal, dtype=np.float64)
+    anomalous = np.asarray(anomalous, dtype=np.float64)
+    # RobustScaler(): center = median, scale = IQR (25-75), IQR == 0 -> 1
+    center = np.median(normal, axis=2, keepdims=True)
+    q75, q25 = np.percentile(normal, [75, 25], axis=2, keepdims=True)
+    iqr = q75 - q25
+    iqr[iqr == 0] = 1.0
+    z = (anomalous - center) / iqr
+    scores = z.max(axis=(1, 2))
+    scores[~np.isfinite(scores)] = 0.0
+    return scores.astype(np.float32)
+
+
+def baro_scores(case_path: str, node_names: List[str], num_features: int) -> Optional[np.ndarray]:
     """Per-node BARO score vector [N] (max RobustScaler z over the node's cols)."""
     df = _read_metrics(case_path)
     if df is None or "time" not in df.columns:
@@ -110,9 +129,7 @@ def baro_scores(
     return scores.astype(np.float32)
 
 
-def run_dataset(
-    loader: RCAEvalLoader, dataset: str, seeds: List[int]
-) -> Dict:
+def run_dataset(loader: RCAEvalLoader, dataset: str, seeds: List[int]) -> Dict:
     data_list, node_names, _ = loader.load(dataset)
     name_to_idx = {n: i for i, n in enumerate(node_names)}
 
@@ -121,8 +138,11 @@ def run_dataset(
     n_missing = 0
     for seed in seeds:
         _, test_data = stratified_split_shuffle(
-            data_list, train_ratio=0.8, name_to_idx=name_to_idx,
-            seed=seed, keep_at_least_one_in_test=True,
+            data_list,
+            train_ratio=0.8,
+            name_to_idx=name_to_idx,
+            seed=seed,
+            keep_at_least_one_in_test=True,
         )
         y_true, y_logits = [], []
         for d in test_data:
@@ -156,9 +176,14 @@ def main() -> None:
     ap.add_argument("--seeds", default=",".join(str(s) for s in DEFAULT_SEEDS))
     ap.add_argument("--window-size", type=int, default=12)
     ap.add_argument("--num-features", type=int, default=5)
-    ap.add_argument("--our-results", default="results_transmission/paper_benchmark_real.json",
-                    help="our STA/GATv2 results for side-by-side context")
-    ap.add_argument("--output-json", default="results_transmission/baselines_rcaeval_ourprotocol.json")
+    ap.add_argument(
+        "--our-results",
+        default="results_transmission/paper_benchmark_real.json",
+        help="our STA/GATv2 results for side-by-side context",
+    )
+    ap.add_argument(
+        "--output-json", default="results_transmission/baselines_rcaeval_ourprotocol.json"
+    )
     args = ap.parse_args()
 
     seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
@@ -197,14 +222,17 @@ def main() -> None:
         for mk in ("STA", "GATv2"):
             if mk in ds_ours:
                 entry[f"{mk}_ours"] = {
-                    k: ds_ours[mk][k] for k in ("avg1", "avg1_std", "mrr", "mrr_std")
+                    k: ds_ours[mk][k]
+                    for k in ("avg1", "avg1_std", "mrr", "mrr_std")
                     if k in ds_ours[mk]
                 }
         out[ds] = entry
         b1 = baro_m.get("avg1", 0.0)
-        print(f"{ds:16s} BARO(ours)={b1:.3f}  BARO(pub)={RCAEVAL_PUBLISHED_BASELINES['BARO']['avg1']:.2f}"
-              f"  STA(ours)={ds_ours.get('STA', {}).get('avg1', float('nan')):.3f}"
-              f"  n_test/seed={baro_m.get('n_test_cases_per_seed')}")
+        print(
+            f"{ds:16s} BARO(ours)={b1:.3f}  BARO(pub)={RCAEVAL_PUBLISHED_BASELINES['BARO']['avg1']:.2f}"
+            f"  STA(ours)={ds_ours.get('STA', {}).get('avg1', float('nan')):.3f}"
+            f"  n_test/seed={baro_m.get('n_test_cases_per_seed')}"
+        )
 
     os.makedirs(os.path.dirname(args.output_json) or ".", exist_ok=True)
     with open(args.output_json, "w") as fh:

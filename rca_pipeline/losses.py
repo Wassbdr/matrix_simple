@@ -102,15 +102,15 @@ def asymmetric_gib_loss(
           dominating at large N where max_entropy grows.
 
     Args:
-        probs_healthy:   shape [batch_h, num_nodes, 1] — mask probs for healthy windows
-        probs_anomalous: shape [batch_a, num_nodes, 1] — mask probs for anomalous windows
+        probs_healthy:   shape [batch_h, num_nodes, 1] - mask probs for healthy windows
+        probs_anomalous: shape [batch_a, num_nodes, 1] - mask probs for anomalous windows
         target_sparsity: desired mean activation for anomalous masks (e.g. 1/N)
 
     Returns:
         Scalar asymmetric GIB loss.
     """
     # --- Healthy: push all mask probabilities toward 0 ---
-    loss_healthy = (probs_healthy ** 2).mean()
+    loss_healthy = (probs_healthy**2).mean()
 
     # --- Anomalous: push mask toward sparse, concentrated distribution ---
     p_anom = probs_anomalous.squeeze(-1)  # [batch, num_nodes]
@@ -125,7 +125,9 @@ def asymmetric_gib_loss(
     p_norm = p_anom / (p_anom.sum(dim=-1, keepdim=True) + 1e-8)
     entropy = -(p_norm * torch.log(p_norm + 1e-8)).sum(dim=-1)
     max_entropy = torch.log(torch.tensor(float(N), device=p_anom.device))
-    loss_concentration = (entropy / max_entropy).mean() / max(1.0, torch.log(torch.tensor(float(N))).item())
+    loss_concentration = (entropy / max_entropy).mean() / max(
+        1.0, torch.log(torch.tensor(float(N))).item()
+    )
 
     loss_anomalous = loss_sparsity + loss_concentration
 
@@ -183,6 +185,7 @@ def root_cause_loss(
 # Multi-root-cause support: ||U||_0 > 1
 # ---------------------------------------------------------------------------
 
+
 def multi_root_cause_loss(
     logits: torch.Tensor,
     targets: torch.Tensor,
@@ -220,14 +223,14 @@ def multi_root_cause_metrics(
         dict with set_precision@k, set_recall@k, exact_match_ratio
     """
     B, N = logits.shape
-    _, top_k_idx = logits.topk(k, dim=-1)                                   # [B, k]
+    _, top_k_idx = logits.topk(k, dim=-1)  # [B, k]
     pred_mask = torch.zeros_like(logits)
     pred_mask.scatter_(1, top_k_idx, 1.0)
 
     # Set intersection
-    intersection = (pred_mask * targets).sum(dim=-1)                         # [B]
-    n_true = targets.sum(dim=-1).clamp(min=1)                                # [B]
-    n_pred = pred_mask.sum(dim=-1).clamp(min=1)                              # [B]
+    intersection = (pred_mask * targets).sum(dim=-1)  # [B]
+    n_true = targets.sum(dim=-1).clamp(min=1)  # [B]
+    n_pred = pred_mask.sum(dim=-1).clamp(min=1)  # [B]
 
     precision = (intersection / n_pred).mean().item()
     recall = (intersection / n_true).mean().item()
@@ -238,4 +241,3 @@ def multi_root_cause_metrics(
         f"set_recall@{k}": recall,
         "exact_match_ratio": exact_match,
     }
-

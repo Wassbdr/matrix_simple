@@ -1,10 +1,10 @@
 """
-cascade_aware_loss.py — Cascade-structure regularization for RCA.
+cascade_aware_loss.py - Cascade-structure regularization for RCA.
 
 Implements two cascade-aware regularization terms:
 
 1. CascadeAwareLoss (original):
-    Hinge loss on structural hop distance — inspired by Chain-of-Event (FSE 2024).
+    Hinge loss on structural hop distance - inspired by Chain-of-Event (FSE 2024).
     s[rc] > s[1hop] + margin_1, s[1hop] > s[2hop] + margin_2.
 
 2. CausalCascadeAwareLoss (new):
@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Graph hop utilities
 # ---------------------------------------------------------------------------
+
 
 def get_neighbors(node_idx: int, edge_index: torch.Tensor) -> torch.Tensor:
     """Get direct neighbors of node_idx (outgoing edges: node -> neighbor)."""
@@ -88,6 +89,7 @@ def get_k_hop_neighbors(
 # Cascade-aware loss
 # ---------------------------------------------------------------------------
 
+
 class CascadeAwareLoss(torch.nn.Module):
     """
     Cascade-structure regularization loss.
@@ -102,7 +104,7 @@ class CascadeAwareLoss(torch.nn.Module):
     Total: mean of all violated constraints.
 
     Note: Only works when the ground-truth RC is known (training time).
-    At inference, the loss is undefined — do not use for eval.
+    At inference, the loss is undefined - do not use for eval.
 
     Args:
         margin_1hop: required score gap between RC and 1-hop nodes (default 0.5)
@@ -131,9 +133,9 @@ class CascadeAwareLoss(torch.nn.Module):
         Compute cascade regularization loss.
 
         Args:
-            logits:     [B, N] — per-node scores
-            y:          [B]    — ground-truth root cause indices
-            edge_index: [2, E] — directed dependency graph (shared across batch)
+            logits:     [B, N] - per-node scores
+            y:          [B]    - ground-truth root cause indices
+            edge_index: [2, E] - directed dependency graph (shared across batch)
         Returns:
             Scalar loss (mean violation).
         """
@@ -150,7 +152,7 @@ class CascadeAwareLoss(torch.nn.Module):
             # --- 1-hop constraints: s[rc] > s[1hop] + margin ---
             hop1 = get_k_hop_neighbors(rc, edge_index, k=1)
             if hop1.numel() > 0:
-                hop1 = hop1[:self.max_neighbors]
+                hop1 = hop1[: self.max_neighbors]
                 violations_1 = F.relu(s[hop1] - s_rc + self.margin_1hop)
                 total_violation = total_violation + violations_1.sum()
                 n_constraints += hop1.numel()
@@ -163,7 +165,7 @@ class CascadeAwareLoss(torch.nn.Module):
                         rc, edge_index, k=2, exclude={rc} | set(hop1.tolist())
                     )
                     if hop2.numel() > 0:
-                        hop2 = hop2[:self.max_neighbors]
+                        hop2 = hop2[: self.max_neighbors]
                         violations_2 = F.relu(s[hop2] - s_1hop_min + self.margin_2hop)
                         total_violation = total_violation + violations_2.sum()
                         n_constraints += hop2.numel()
@@ -203,7 +205,7 @@ class CausalCascadeAwareLoss(torch.nn.Module):
             logits:       [B, N]
             y:            [B]
             edge_index:   [2, E]
-            edge_weights: [E] — causal weights (default 1.0 if None)
+            edge_weights: [E] - causal weights (default 1.0 if None)
         """
         B, N = logits.shape
         device = logits.device
@@ -220,8 +222,8 @@ class CausalCascadeAwareLoss(torch.nn.Module):
             s_rc = s[rc]
 
             mask = edge_index[0] == rc
-            dst = edge_index[1, mask][:self.max_neighbors]
-            w = edge_weights[mask][:self.max_neighbors]
+            dst = edge_index[1, mask][: self.max_neighbors]
+            w = edge_weights[mask][: self.max_neighbors]
 
             if dst.numel() == 0:
                 continue
@@ -329,9 +331,9 @@ def cascade_aware_total_loss(
     Combined CE + cascade regularization loss.
 
     Args:
-        logits:         [B, N] — per-node scores
-        y:              [B]    — ground-truth root cause indices
-        edge_index:     [2, E] — directed dependency graph
+        logits:         [B, N] - per-node scores
+        y:              [B]    - ground-truth root cause indices
+        edge_index:     [2, E] - directed dependency graph
         lambda_cascade: weight for the cascade regularization term
         margin_1hop:    hinge margin for 1-hop constraint
         margin_2hop:    hinge margin for 2-hop constraint
@@ -354,16 +356,18 @@ if __name__ == "__main__":
 
     N = 10
     # Simple chain: 0 -> 1 -> 2 -> 3 -> 4
-    edge_index = torch.tensor([
-        [0, 1, 2, 3, 4, 5, 6],
-        [1, 2, 3, 4, 5, 6, 7],
-    ])
+    edge_index = torch.tensor(
+        [
+            [0, 1, 2, 3, 4, 5, 6],
+            [1, 2, 3, 4, 5, 6, 7],
+        ]
+    )
 
-    # Test 1: No violation — RC scores highest
+    # Test 1: No violation - RC scores highest
     logits_good = torch.zeros(1, N)
-    logits_good[0, 0] = 3.0   # RC
-    logits_good[0, 1] = 1.0   # 1-hop
-    logits_good[0, 2] = 0.5   # 2-hop
+    logits_good[0, 0] = 3.0  # RC
+    logits_good[0, 1] = 1.0  # 1-hop
+    logits_good[0, 2] = 0.5  # 2-hop
     y = torch.tensor([0])
 
     loss_fn = CascadeAwareLoss(margin_1hop=0.5, margin_2hop=0.3)
@@ -371,10 +375,10 @@ if __name__ == "__main__":
     assert loss_good.item() < 0.01, f"Expected ~0 loss, got {loss_good.item()}"
     print(f"  Test 1 PASS: No constraint violation (loss={loss_good.item():.4f})")
 
-    # Test 2: Violation — 1-hop scores higher than RC
+    # Test 2: Violation - 1-hop scores higher than RC
     logits_bad = torch.zeros(1, N)
-    logits_bad[0, 0] = 0.5    # RC (too low)
-    logits_bad[0, 1] = 2.0    # 1-hop (too high)
+    logits_bad[0, 0] = 0.5  # RC (too low)
+    logits_bad[0, 1] = 2.0  # 1-hop (too high)
     loss_bad = loss_fn(logits_bad, y, edge_index)
     assert loss_bad.item() > 0.5, f"Expected violation, got {loss_bad.item()}"
     print(f"  Test 2 PASS: Violation detected (loss={loss_bad.item():.4f})")

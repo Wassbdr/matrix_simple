@@ -1,5 +1,5 @@
 """
-anomaly_taxonomy.py — Signal-level anomaly classification (SOTA 2023–2026).
+anomaly_taxonomy.py - Signal-level anomaly classification (SOTA 2023-2026).
 
 Implements three taxonomies:
     1. Chandola (ACM CS 2009): point / contextual / collective
@@ -34,13 +34,14 @@ class ZamanzadehLabel(NamedTuple):
 
 
 class CRIPhase(NamedTuple):
-    phase: str        # "change" | "rupture" | "impact" | "normal"
+    phase: str  # "change" | "rupture" | "impact" | "normal"
     confidence: float
 
 
 # ---------------------------------------------------------------------------
 # Chandola (2009)
 # ---------------------------------------------------------------------------
+
 
 def classify_chandola(
     window: np.ndarray,
@@ -73,7 +74,7 @@ def classify_chandola(
     is_collective = False
     if len(window) >= collective_min_len * 2:
         half = len(window) // 2
-        c1 = np.corrcoef(window[:half], window[half:2 * half])[0, 1]
+        c1 = np.corrcoef(window[:half], window[half : 2 * half])[0, 1]
         if np.isnan(c1):
             c1 = 1.0
         is_collective = bool(abs(c1) < collective_corr_drop)
@@ -82,8 +83,9 @@ def classify_chandola(
 
 
 # ---------------------------------------------------------------------------
-# Zamanzadeh Darban (2024) — MTS extensions
+# Zamanzadeh Darban (2024) - MTS extensions
 # ---------------------------------------------------------------------------
+
 
 def classify_zamanzadeh(
     window_mts: np.ndarray,
@@ -159,6 +161,7 @@ def classify_zamanzadeh(
 # CRI-Model (Reichert 2018)
 # ---------------------------------------------------------------------------
 
+
 def classify_cri_phase(
     window: np.ndarray,
     baseline_mean: float,
@@ -177,7 +180,7 @@ def classify_cri_phase(
         return CRIPhase("normal", 0.0)
     z_abs = np.abs((window - baseline_mean) / max(baseline_std, 1e-8))
     max_z = float(z_abs.max())
-    tail_z = float(z_abs[-max(1, len(window) // 4):].mean())
+    tail_z = float(z_abs[-max(1, len(window) // 4) :].mean())
 
     if max_z < change_z:
         return CRIPhase("normal", 1.0 - max_z / change_z)
@@ -197,7 +200,8 @@ if __name__ == "__main__":
 
     # Chandola
     normal = np.random.randn(30)
-    spike = normal.copy(); spike[15] = 10.0
+    spike = normal.copy()
+    spike[15] = 10.0
     c = classify_chandola(spike, 0.0, 1.0)
     assert c.is_point, "expected point anomaly"
     print(f"  Chandola point: {c}")
