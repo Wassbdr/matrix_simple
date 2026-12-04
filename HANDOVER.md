@@ -51,7 +51,7 @@ benchmark simulé.
 ## 3. Installation et vérification
 
 ```bash
-git clone <url> matrix_simple && cd matrix_simple
+git clone <url> starca && cd starca
 python3 -m venv .venv && source .venv/bin/activate
 make dev                      # pip install -e ".[dev]" + hooks pre-commit
 make test                     # rca_pipeline/tests + serving/tests

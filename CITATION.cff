@@ -17,7 +17,7 @@ keywords:
   - observability
   - graph-information-bottleneck
   - spatio-temporal
-repository-code: "https://github.com/Wassbdr/matrix_simple"
+repository-code: "https://github.com/Wassbdr/starca"
 preferred-citation:
   type: article
   authors:

@@ -1,5 +1,5 @@
 [project]
-name = "matrix-simple-rca"
+name = "starca"
 version = "0.4.0"
 description = "Root-cause ranking for microservice incidents from metrics exports."
 readme = "README.md"
@@ -36,8 +36,8 @@ dependencies = [
 rca = "rca_pipeline.cli:main"
 
 [project.urls]
-Repository = "https://github.com/Wassbdr/matrix_simple"
-Documentation = "https://github.com/Wassbdr/matrix_simple/tree/main/docs"
+Repository = "https://github.com/Wassbdr/starca"
+Documentation = "https://github.com/Wassbdr/starca/tree/main/docs"
 
 [project.optional-dependencies]
 data = ["huggingface-hub>=0.25", "pyarrow>=14,<18"]

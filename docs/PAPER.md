@@ -877,7 +877,7 @@ This work was conducted during an industrial research internship at **Devoteam**
 
 **Code.** The complete pipeline, including all four model implementations, training scripts, benchmark runners, chaos manifests, and the full evaluation protocol, is openly available at:
 
-> https://github.com/Wassbdr/matrix_simple
+> https://github.com/Wassbdr/starca
 
 The exact commit corresponding to the results reported in this paper is recorded in `results_transmission/canonical_results_manifest.json`.
 

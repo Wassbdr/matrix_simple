@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: serving/Dockerfile
-    image: matrix-simple-rca:local
+    image: starca:local
     ports:
       - "8080:8080"
     healthcheck:

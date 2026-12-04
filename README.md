@@ -1,4 +1,4 @@
-# STA Root-Cause Analysis & Kubernetes MLOps Pipeline
+# starca: STA Root-Cause Analysis & Kubernetes MLOps
 
 Root-cause analysis for microservice incidents, shipped with its full MLOps lifecycle: Select-Then-Analyze (STA) GNN inference, FastAPI + Prometheus serving, MLflow `@champion`/`@challenger` promotion gate, drift detection, Helm deployment and SHA-256 results provenance.
 

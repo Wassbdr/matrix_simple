@@ -15,7 +15,7 @@ build/
 dist/
 pip-wheel-metadata/
 
-matrix_simple_rca.egg-info/
+starca.egg-info/
 # PyTorch artifacts
 *.pt
 checkpoints/

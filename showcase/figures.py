@@ -76,7 +76,7 @@ def write_showcase(sta_rank: int, baro_rank: int, scaling: dict) -> None:
     path = OUT / "showcase.json"
     old = json.loads(path.read_text()) if path.is_file() else {}
     data = {
-        "slug": "matrix_simple",
+        "slug": "starca",
         "title": "STA root-cause ranking",
         "tagline": "Rank likely root-cause services from a metrics export.",
         "problem": "Many services show symptoms when a microservice fails. On-call engineers need to find where the incident started.",
@@ -111,7 +111,7 @@ def write_showcase(sta_rank: int, baro_rank: int, scaling: dict) -> None:
             "STA latency grows with the number of services and is slower than the GCN at small sizes.",
         ],
         "role": old.get("role", ROLE),
-        "repo": "https://github.com/Wassbdr/matrix_simple",
+        "repo": "https://github.com/Wassbdr/starca",
     }
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 

@@ -1,5 +1,5 @@
 {
-  "slug": "matrix_simple",
+  "slug": "starca",
   "title": "STA Root-Cause Analysis & Kubernetes MLOps Pipeline",
   "tagline": "Rank microservice root causes from metrics exports with an end-to-end Kubernetes MLOps lifecycle.",
   "problem": "When a microservice degrades, symptoms cascade across callers. On-call teams need fast root-cause ranking backed by reproducible serving, drift suppression and safe model promotion.",
@@ -55,5 +55,5 @@
     "STA requires an incident timestamp and ranks only services present in the exported metrics."
   ],
   "role": "Sole developer. Built during my ML research internship at Devoteam (AIOps), deployed in shadow mode on a 9-node RKE2 Kubernetes cluster and adopted internally.",
-  "repo": "https://github.com/Wassbdr/matrix_simple"
+  "repo": "https://github.com/Wassbdr/starca"
 }

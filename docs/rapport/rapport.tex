@@ -158,7 +158,7 @@ Quatre variantes du mod\`ele (STA, GATv2, STA-MM, GATv2-MM) sont \'evalu\'ees su
   \item La fusion multimodale (m\'etriques + logs + traces) d\'egrade les performances sur RCAEval ($-5\,\%$ Avg@1 sur trainticket) mais ne r\'egresse pas sur le cluster priv\'e --- la qualit\'e des modalit\'es auxiliaires est un facteur confondant probable.
 \end{enumerate}
 
-Au-del\`a de l'\'evaluation, j'ai mis en place une cha\^ine op\'erationnelle compl\`ete~: optimisation automatique des hyperparam\`etres par Optuna (25 essais TPE), persistance d'un \emph{bundle} portable mod\`ele + scaler + m\'etadonn\'ees + tra\c{c}abilit\'e HPO, conteneurisation, et d\'eploiement effectif comme service FastAPI sur le cluster Devoteam avec int\'egration Prometheus. Le manuscrit \texttt{PAPER.md}, les artefacts JSON canoniques (SHA-256), le code source et les manifestes Kubernetes sont publi\'es \`a \url{https://github.com/Wassbdr/matrix_simple}.
+Au-del\`a de l'\'evaluation, j'ai mis en place une cha\^ine op\'erationnelle compl\`ete~: optimisation automatique des hyperparam\`etres par Optuna (25 essais TPE), persistance d'un \emph{bundle} portable mod\`ele + scaler + m\'etadonn\'ees + tra\c{c}abilit\'e HPO, conteneurisation, et d\'eploiement effectif comme service FastAPI sur le cluster Devoteam avec int\'egration Prometheus. Le manuscrit \texttt{PAPER.md}, les artefacts JSON canoniques (SHA-256), le code source et les manifestes Kubernetes sont publi\'es \`a \url{https://github.com/Wassbdr/starca}.
 
 \vspace{0.5cm}
 \textbf{Mots-cl\'es}~: Root Cause Analysis, microservices, r\'eseaux de neurones spatio-temporels, Information Bottleneck, Kubernetes, Chaos Mesh, Optuna, FastAPI.
